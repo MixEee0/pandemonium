@@ -97,7 +97,7 @@ const on=id=>sel?.has(id)?'on':'';
 function render(){const m=$('m'),F=D[cur];if(cur&&!F)return home();
 const last={};all('msg').forEach(x=>last[x.folder]=x);
 const rows=all('folder').filter(f=>(f.folder||'')==(cur||'')).sort((a,b)=>(b.data.pin=='Да')-(a.data.pin=='Да')).map(f=>{const l=last[f.id];return`<div class="row ${on(f.id)}" data-id="${e(f.id)}"><i>${e(f.data.icon)}</i><div><b>${e(f.data.name)}</b><small>${l?e(l.data.by+': '+(l.data.past?.title||l.data.text||'📎 вложение')):''}</small></div>${f.data.pin=='Да'?'📌':''}</div>`}).join('');
-$('h').innerHTML=sel?`<button onclick="sel=null;render()">✕</button><h1>Выбрано: ${sel.size}</h1><button onclick="pickAll()">Все</button><button onclick="delSel()">🗑</button>`:F?`<button onclick="back()">←</button><h1 onclick="info()">${e(F.data.icon+' '+F.data.name)}<small>сообщений: ${all('msg').filter(x=>x.folder==cur).length}</small></h1><button onclick="search()">🔍</button><button onclick="folderMenu()">⋮</button>`:'<h1>Пандемониум<small>версия 8</small></h1><button onclick="search()">🔍</button><button onclick="newFolder()">＋</button><button onclick="settings()">⚙</button>';
+$('h').innerHTML=sel?`<button onclick="sel=null;render()">✕</button><h1>Выбрано: ${sel.size}</h1><button onclick="pickAll()">Все</button><button onclick="selTg()">✈</button><button onclick="delSel()">🗑</button>`:F?`<button onclick="back()">←</button><h1 onclick="info()">${e(F.data.icon+' '+F.data.name)}<small>сообщений: ${all('msg').filter(x=>x.folder==cur).length}</small></h1><button onclick="search()">🔍</button><button onclick="folderMenu()">⋮</button>`:'<h1>Пандемониум<small>версия 9</small></h1><button onclick="search()">🔍</button><button onclick="newFolder()">＋</button><button onclick="settings()">⚙</button>';
 $('nav').hidden=!F;m.classList.toggle('selm',!!sel);
 if(!F){m.dataset.h='';m.innerHTML=rows;return}
 const low=stick,top=m.scrollTop,list=listOf(cur),past=F.data.type=='Прошлое';
@@ -125,7 +125,7 @@ function jump(id){const x=D[id];if(!x)return;if(x.folder!=cur)openF(x.folder);wi
 async function sendText(){const t=$('txt'),v=t.value.trim();if(!v)return;t.value='';if(await send({text:v,reply}))reply=null;else t.value=v;t.placeholder='Сообщение'}
 let drag=null,anchor=null;
 const items=()=>[...$('m').querySelectorAll('.row[data-id],.msg[data-id]')];
-function paint(){const m=$('m');if(!sel||!sel.size){sel=null;drag=null;return render()}m.classList.add('selm');items().forEach(x=>x.classList.toggle('on',sel.has(x.dataset.id)));$('h').innerHTML=`<button onclick="sel=null;render()">✕</button><h1>Выбрано: ${sel.size}</h1><button onclick="pickAll()">Все</button><button onclick="delSel()">🗑</button>`}
+function paint(){const m=$('m');if(!sel||!sel.size){sel=null;drag=null;return render()}m.classList.add('selm');items().forEach(x=>x.classList.toggle('on',sel.has(x.dataset.id)));$('h').innerHTML=`<button onclick="sel=null;render()">✕</button><h1>Выбрано: ${sel.size}</h1><button onclick="pickAll()">Все</button><button onclick="selTg()">✈</button><button onclick="delSel()">🗑</button>`}
 function toggle(id){sel=sel||new Set();sel.has(id)?sel.delete(id):sel.add(id);anchor=id;paint()}
 function sweep(id){const l=items().map(x=>x.dataset.id),a=l.indexOf(drag.from),b=l.indexOf(id);if(a<0||b<0)return;sel=new Set(drag.base);l.slice(Math.min(a,b),Math.max(a,b)+1).forEach(i=>drag.add?sel.add(i):sel.delete(i));anchor=id;if(sel.size)paint()}
 function pickAll(){$('m').querySelectorAll('[data-id]').forEach(x=>sel.add(x.dataset.id));render()}
@@ -180,7 +180,12 @@ if(!r)return;const{f,...past}=r,files=(x?.data.files||[]).concat(await upload(f)
 const TYPES=['Чат','Персонажи','Баллы','Прошлое'];
 async function folderForm(f){const d=f?.data||{};const r=await ask(f?'Изменить папку':'Новая папка',[['name','Название','text',d.name],['icon','Значок (эмодзи)','text',d.icon||'📁'],['type','Вид','select',d.type,TYPES],['pin','Закрепить','select',d.pin,['Нет','Да']]]);if(r&&r.name)await put({id:f?.id||uid(),kind:'folder',folder:f?f.folder||'':cur||'',data:r,created:f?.created||Date.now()});}
 const newFolder=()=>folderForm();
-function folderMenu(){const f=D[cur];menu([['＋ Чат внутри',newFolder],['⤒ В начало',()=>toEnd(0)],['✎ Изменить папку',()=>folderForm(f)],['🗑 Удалить папку',()=>delSel([f.id])]])}
+async function toTg(list){if(!list.length)return alert('Здесь пока нет сообщений');
+const text=list.map(x=>{const d=x.data;return[d.by+':',d.past?Object.values(d.past).join('\n'):'',String(d.text||'').replace(/[❝❞]/g,'"'),...(d.files||[]).map(f=>f.url.startsWith('https:')?f.url:f.name)].filter(Boolean).join('\n')}).join('\n\n');
+const file=new File([text],(D[cur]?.data.name||'Пандемониум')+'.txt',{type:'text/plain'});
+try{if(text.length<4000&&navigator.share)await navigator.share({text});else if(navigator.canShare?.({files:[file]}))await navigator.share({files:[file]});else{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click()}}catch(x){if(x.name!='AbortError')fail(x)}}
+const selTg=()=>toTg(all('msg').filter(x=>sel.has(x.id)));
+function folderMenu(){const f=D[cur];menu([['＋ Чат внутри',newFolder],['⤒ В начало',()=>toEnd(0)],['✈ Отправить в Telegram',()=>toTg(listOf(cur))],['✎ Изменить папку',()=>folderForm(f)],['🗑 Удалить папку',()=>delSel([f.id])]])}
 function wall(){let b;try{b=localStorage.bg}catch(_){}document.body.style.background=b?`linear-gradient(#0007,#0007),url(${b}) center/cover`:''}
 function setWall(){const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=async()=>{const p=await createImageBitmap(i.files[0]),k=Math.min(1,1600/p.height),c=document.createElement('canvas');c.width=p.width*k;c.height=p.height*k;c.getContext('2d').drawImage(p,0,0,c.width,c.height);try{localStorage.bg=c.toDataURL('image/jpeg',.75)}catch(x){fail(x)}wall()};i.click()}
 function settings(){menu([['🔗 Ссылка для сорола',()=>C.url?prompt('Скопируй и отправь только соролу:',location.href.split('#')[0]+'#'+btoa(JSON.stringify({url:C.url,key:C.key}))):alert('В пробном режиме ссылки нет')],['☁ Google Диск',drive],['🎨 Оформление',design],['💾 Сохранить копию',backup],['♻ Восстановить из копии',restore],['✈ Импорт из Telegram',tg],['🖼 Сменить фон',setWall],['Убрать фон',()=>{localStorage.removeItem('bg');wall()}],['Выйти или сменить имя',()=>{delete localStorage.pand;location.hash='';location.reload()}]])}
