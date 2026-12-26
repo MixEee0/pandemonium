@@ -34,6 +34,9 @@ header button,footer button{flex:none;min-width:42px;height:42px;border-radius:2
 .item{text-align:left;padding:8px;background:var(--card);margin-bottom:4px;border-radius:12px}.th{display:inline-block;width:48px;height:48px;object-fit:cover;vertical-align:middle;margin-right:10px}.vid{aspect-ratio:1;background:var(--card);display:grid;place-items:center;font-size:28px}
 .selm [data-id]{position:relative;padding-left:40px}.selm [data-id]::before{content:'';position:absolute;left:8px;top:50%;margin-top:-11px;width:22px;height:22px;border-radius:50%;border:2px solid var(--dim)}.selm [data-id].on::before{content:'✓';background:#5bbf5b;border-color:#5bbf5b;text-align:center;line-height:18px;color:#fff}
 iframe{display:block;width:270px;max-width:100%;border:0;border-radius:10px;margin:6px 0}.view iframe{width:100%;min-height:60%}
+.album{display:grid;grid-template-columns:1fr 1fr;gap:2px;width:260px;max-width:100%;margin:4px 0;border-radius:12px;overflow:hidden}.album img,.album video{width:100%;height:100%;aspect-ratio:1;object-fit:cover;margin:0;border-radius:0}
+.album>:last-child:nth-child(odd){grid-column:1/-1}.album.one{display:block}.album.one img,.album.one video{aspect-ratio:auto;max-height:300px}.vt{position:relative;min-height:90px}.vt b{position:absolute;inset:0;margin:auto;width:44px;height:44px;border-radius:50%;background:#0008;display:grid;place-items:center}
+#pin small{color:var(--rose)}#pin u{float:right;text-decoration:none;padding:6px}
 </style></head><body>
 <header id="h"></header><main id="m"></main><footer id="f" hidden></footer><dialog id="d"></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
@@ -69,23 +72,27 @@ const all=k=>Object.values(D).filter(x=>x.kind==k).sort((a,b)=>a.created-b.creat
 let sel=null,win=null,first=0,stick=true,rt;const N=150;
 const tree=id=>[id,...all('folder').filter(f=>f.folder==id).flatMap(f=>tree(f.id))];
 function listOf(id){const l=all('msg').filter(x=>x.folder==id);if(D[id].data.type=='Прошлое'){const i=x=>x.data.past?ERAS.indexOf(x.data.past.era):9;l.sort((a,b)=>i(a)-i(b)||(b.data.past?.ago||0)-(a.data.past?.ago||0))}return l}
+const pinAt={};
+const visual=f=>/^(image|video)\//.test(f.type)&&/^(https:|data:)/.test(f.url);
+function media(fs){const v=fs.filter(visual);return(v.length?`<div class="album ${v.length>1?'':'one'}">${v.map(f=>{const i=fs.indexOf(f);if(f.type.startsWith('image/'))return`<img loading="lazy" data-z="${i}" src="${e(f.url)}">`;const id=f.drive&&f.url.split('/d/')[1]?.split('/')[0];return`<div class="vt" data-z="${i}">${id?`<img loading="lazy" src="https://drive.google.com/thumbnail?id=${e(id)}&sz=w500">`:`<video muted preload="metadata" src="${e(f.url)}#t=0.1"></video>`}<b>▶</b></div>`}).join('')}</div>`:'')+fs.filter(f=>!visual(f)).map(file).join('')}
+function zoom(f){const w=document.createElement('div');w.className='view';w.innerHTML='<button>←</button>'+file(f);w.firstChild.onclick=()=>w.remove();document.body.append(w)}
 function body(x){const d=x.data,p=d.past;let h=`<b>${e(d.by)}</b>`;
 if(d.reply&&D[d.reply])h+=`<blockquote data-jump="${e(d.reply)}">${e(String(D[d.reply].data.text||'📎').slice(0,80))}</blockquote>`;
 if(p)h+=`<h3>${e(p.title)}</h3><small>⏳ ${e(p.when)}</small><div>Участники: ${e(p.who)}</div><details><summary>Как было на самом деле</summary>${e(p.truth)}</details><details><summary>Как персонаж это помнит или рассказывает</summary>${e(p.told)}</details><small>👁 Знают: ${e(p.knows)}</small><small>🔑 Узнать: ${e(p.how)}</small>`;
 if(d.text)h+=`<div class="t">${e(d.text).replace(/https:\/\/[^\s<❝❞]+/g,'<a href="$&" target="_blank" rel="noopener">$&</a>').replace(/❝([\s\S]*?)❞/g,'<blockquote>$1</blockquote>')}</div>`;
-h+=(d.files||[]).map(file).join('');
+h+=media(d.files||[]);
 const r=Object.entries(d.react||{});if(r.length)h+=`<div>${r.map(([n,v])=>e(v+' '+n)).join(' · ')}</div>`;
 return h+`<small class="tm">${d.pinned?'📌 ':''}${new Date(x.created).toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'})}</small>`}
 const on=id=>sel?.has(id)?'on':'';
 function render(){const m=$('m'),F=D[cur];if(cur&&!F)return home();
 const last={};all('msg').forEach(x=>last[x.folder]=x);
 const rows=all('folder').filter(f=>(f.folder||'')==(cur||'')).sort((a,b)=>(b.data.pin=='Да')-(a.data.pin=='Да')).map(f=>{const l=last[f.id];return`<div class="row ${on(f.id)}" data-id="${e(f.id)}"><i>${e(f.data.icon)}</i><div><b>${e(f.data.name)}</b><small>${l?e(l.data.by+': '+(l.data.past?.title||l.data.text||'📎 вложение')):''}</small></div>${f.data.pin=='Да'?'📌':''}</div>`}).join('');
-$('h').innerHTML=sel?`<button onclick="sel=null;render()">✕</button><h1>Выбрано: ${sel.size}</h1><button onclick="pickAll()">Все</button><button onclick="delSel()">🗑</button>`:F?`<button onclick="back()">←</button><h1 onclick="info()">${e(F.data.icon+' '+F.data.name)}<small>сообщений: ${all('msg').filter(x=>x.folder==cur).length}</small></h1><button onclick="search()">🔍</button><button onclick="folderMenu()">⋮</button>`:'<h1>Пандемониум<small>версия 6</small></h1><button onclick="search()">🔍</button><button onclick="newFolder()">＋</button><button onclick="settings()">⚙</button>';
+$('h').innerHTML=sel?`<button onclick="sel=null;render()">✕</button><h1>Выбрано: ${sel.size}</h1><button onclick="pickAll()">Все</button><button onclick="delSel()">🗑</button>`:F?`<button onclick="back()">←</button><h1 onclick="info()">${e(F.data.icon+' '+F.data.name)}<small>сообщений: ${all('msg').filter(x=>x.folder==cur).length}</small></h1><button onclick="search()">🔍</button><button onclick="folderMenu()">⋮</button>`:'<h1>Пандемониум<small>версия 7</small></h1><button onclick="search()">🔍</button><button onclick="newFolder()">＋</button><button onclick="settings()">⚙</button>';
 $('nav').hidden=!F;m.classList.toggle('selm',!!sel);
 if(!F){m.dataset.h='';m.innerHTML=rows;return}
 const low=stick,top=m.scrollTop,list=listOf(cur),past=F.data.type=='Прошлое';
-const pin=list.filter(x=>x.data.pinned).pop();
-let h=pin?`<div id="pin" data-jump="${e(pin.id)}">📌 ${e(pin.data.text||pin.data.past?.title||'вложение')}</div>`:'';
+const pins=list.filter(x=>x.data.pinned);const k=pins.length?(pinAt[cur]??pins.length-1)%pins.length:0,pin=pins[k];
+let h=pin?`<div id="pin" data-pin="${e(pin.id)}"><u data-pins>☰ ${pins.length}</u><small>Закреплённое сообщение #${k+1}</small>${e(pin.data.text||pin.data.past?.title||'📎 вложение')}</div>`:'';
 h+=rows;
 if(F.data.type=='Баллы'){const s={};list.forEach(x=>{const p=x.data.pt;if(p){const k=p.who+' · '+p.what;s[k]=(s[k]||0)+ +p.n}});h+=`<details><summary>✦ Общий счёт</summary>${Object.entries(s).map(([k,v])=>e(k+': '+(v>0?'+':'')+v)).join('\n')}</details>`}
 first=Math.min(win??Math.max(0,list.length-N),Math.max(0,list.length-1));
@@ -123,6 +130,9 @@ $('m').onscroll=()=>{const m=$('m');stick=m.scrollHeight-m.scrollTop-m.clientHei
 $('m').onclick=ev=>{const t=ev.target,el=t.closest('[data-id]');
 if(sel){ev.preventDefault();if(el)toggle(el.dataset.id);return}
 const pg=t.closest('[data-page]');if(pg){const old=$('m').querySelectorAll('.msg'),up=pg.dataset.page<0,a=old[up?0:old.length-1].dataset.id;win=Math.max(0,first+(up?-100:100));stick=false;render();find(a)?.scrollIntoView({block:up?'start':'end'});return}
+if(t.closest('[data-pins]'))return menu(listOf(cur).filter(x=>x.data.pinned).map(x=>[String(x.data.text||x.data.past?.title||'📎 вложение').slice(0,40),()=>jump(x.id)]));
+const pn=t.closest('[data-pin]');if(pn){const l=listOf(cur).filter(x=>x.data.pinned),k=l.findIndex(x=>x.id==pn.dataset.pin);pinAt[cur]=(k-1+l.length)%l.length;return jump(pn.dataset.pin)}
+const z=t.closest('[data-z]');if(z&&el)return zoom(D[el.dataset.id].data.files[z.dataset.z]);
 const j=t.closest('[data-jump]');if(j)return jump(j.dataset.jump);
 if(!el||t.closest('a,audio,video,summary,details'))return;const x=D[el.dataset.id];if(x.kind=='folder')return openF(x.id);
 const set=d=>put({...x,data:{...x.data,...d}});
