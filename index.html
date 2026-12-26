@@ -1,0 +1,122 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#1b181f"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
+<title>Пандемониум</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#1b181f;--card:#29242f;--mine:#453950;--ink:#eee8f1;--dim:#998fa3;--rose:#d9a5c3}
+*{box-sizing:border-box;margin:0}html,body{height:100%}
+body{display:flex;flex-direction:column;background:linear-gradient(#2a2c33,var(--bg) 45%,#18201b);color:var(--ink);font:16px/1.4 system-ui,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header,footer{display:flex;gap:8px;align-items:center;padding:8px 10px;background:#1b181fee}
+h1{flex:1;font:700 25px 'Cormorant Garamond',serif}main{flex:1;overflow:auto;padding:8px}
+button{font:inherit;color:var(--ink);background:var(--mine);border:0;border-radius:12px;padding:9px 12px}
+input,textarea,select{font:inherit;width:100%;color:var(--ink);background:var(--card);border:1px solid #4a4254;border-radius:10px;padding:9px}
+.row{display:flex;gap:12px;padding:12px 6px;border-bottom:1px solid #ffffff14}.row i{font:28px/1.3 serif}.row div{flex:1;min-width:0}
+.row b{font:700 20px 'Cormorant Garamond',serif}small{color:var(--dim);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.msg{background:var(--card);border-radius:16px 16px 16px 4px;padding:8px 12px;margin:6px 40px 6px 0;width:fit-content;max-width:88%;overflow-wrap:anywhere}
+.me{background:var(--mine);margin-left:auto;margin-right:0;border-radius:16px 16px 4px 16px}
+.msg>b{color:var(--rose)}.t{white-space:pre-wrap}img,video,audio{display:block;max-width:100%;border-radius:10px;margin:6px 0}a{color:var(--rose)}
+details{border:1px dashed var(--rose);border-radius:10px;padding:6px 10px;margin:6px 0;white-space:pre-wrap}
+h3{text-align:center;color:var(--rose);font:600 19px 'Cormorant Garamond',serif;margin:12px}
+dialog{margin:auto;width:92%;max-width:420px;max-height:88%;background:var(--bg);color:var(--ink);border:1px solid var(--rose);border-radius:18px;padding:16px}
+dialog::backdrop{background:#000a}label{display:block;margin:8px 0;color:var(--dim)}dialog button{margin:4px 4px 0 0}
+</style></head><body>
+<header id="h"></header><main id="m"></main><footer id="f" hidden></footer><dialog id="d"></dialog>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
+<script>
+const $=id=>document.getElementById(id),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const e=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const SEP='───➳༻❀✿❀༺➳───',ERAS=['Давным-давно','До начала ролки','Недавно','Во время ролки, за кадром'];
+let D={},cur=null,sb=null,reply=null,C={};
+try{C=JSON.parse(localStorage.pand||'{}')}catch(_){}
+const keep=()=>{try{localStorage.pand=JSON.stringify(C)}catch(_){}};
+const fail=x=>alert('Не получилось: '+(x.message||x));
+const saveDemo=()=>{try{localStorage.pdata=JSON.stringify(D)}catch(_){alert('В пробном режиме кончилось место')}};
+async function put(it){if(sb){const{error}=await sb.from('items').upsert(it);if(error){fail(error);return false}}D[it.id]=it;if(!sb)saveDemo();render();return true}
+async function del(id){if(sb){const{error}=await sb.from('items').delete().eq('id',id);if(error)return fail(error)}delete D[id];if(!sb)saveDemo();render()}
+const send=data=>put({id:uid(),kind:'msg',folder:cur,data:{by:C.me,...data},created:Date.now()});
+
+function ask(title,fields,ok='Сохранить'){return new Promise(res=>{const d=$('d');
+d.innerHTML=`<form method="dialog"><h3>${e(title)}</h3>`+fields.map(([k,l,t,v='',o])=>`<label>${l}`+(t=='area'?`<textarea name="${k}" rows="3">${e(v)}</textarea>`:t=='select'?`<select name="${k}">${o.map(x=>`<option ${x==v?'selected':''}>${x}</option>`).join('')}</select>`:`<input name="${k}" type="${t||'text'}" ${t=='file'?'multiple':`value="${e(v)}"`}>`)+'</label>').join('')+`<button value="ok">${ok}</button><button value="no" formnovalidate>Отмена</button></form>`;
+d.returnValue='';d.onclose=()=>{if(d.returnValue!='ok')return res(null);const el=d.querySelector('form').elements,r={};fields.forEach(([k,,t])=>r[k]=t=='file'?[...el[k].files]:el[k].value.trim());res(r)};d.showModal()})}
+function menu(items){const d=$('d');d.innerHTML='';d.onclose=null;items.concat([['Закрыть',()=>{}]]).forEach(([l,fn])=>{const b=document.createElement('button');b.textContent=l;b.onclick=()=>{d.close();setTimeout(fn)};d.append(b)});d.showModal()}
+
+async function upload(files){const out=[];for(const f of files){try{let url;
+if(sb){const p=uid()+'.'+(f.name.split('.').pop().replace(/\W/g,'')||'bin');const{error}=await sb.storage.from('files').upload(p,f,{contentType:f.type});if(error)throw error;url=sb.storage.from('files').getPublicUrl(p).data.publicUrl}
+else url=await new Promise(r=>{const x=new FileReader;x.onload=()=>r(x.result);x.readAsDataURL(f)});
+out.push({url,name:f.name,type:f.type})}catch(x){fail(x)}}return out}
+const file=f=>{if(!/^(https:|data:)/.test(f.url))return'';const u=e(f.url),k=f.type.split('/')[0];return k=='image'?`<img src="${u}">`:k=='video'?`<video controls src="${u}"></video>`:k=='audio'?`<small>🎧 ${e(f.name)}</small><audio controls src="${u}"></audio>`:`<a href="${u}" target="_blank" download="${e(f.name)}">📄 ${e(f.name)}</a>`};
+
+const all=k=>Object.values(D).filter(x=>x.kind==k).sort((a,b)=>a.created-b.created);
+function body(x){const d=x.data,p=d.past;let h=`<b>${e(d.by)}</b>`;
+if(d.reply&&D[d.reply])h+=`<small>↪ ${e(D[d.reply].data.text).slice(0,60)}</small>`;
+if(p)h+=`<h3>${e(p.title)}</h3><small>⏳ ${e(p.when)}</small><div>Участники: ${e(p.who)}</div><details><summary>Как было на самом деле</summary>${e(p.truth)}</details><details><summary>Как персонаж это помнит или рассказывает</summary>${e(p.told)}</details><small>👁 Знают: ${e(p.knows)}</small><small>🔑 Узнать: ${e(p.how)}</small>`;
+if(d.text)h+=`<div class="t">${e(d.text)}</div>`;
+h+=(d.files||[]).map(file).join('');
+const r=Object.entries(d.react||{});if(r.length)h+=`<div>${r.map(([n,v])=>e(v+' '+n)).join(' · ')}</div>`;
+return h+`<small>${new Date(x.created).toLocaleString('ru',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} ⋯</small>`}
+
+function render(){const m=$('m'),F=D[cur];if(cur&&!F)return home();
+if(!F){$('h').innerHTML='<h1>Пандемониум</h1><button onclick="newFolder()">＋</button><button onclick="settings()">⚙</button>';
+const ms=all('msg');m.innerHTML=all('folder').sort((a,b)=>(b.data.pin=='Да')-(a.data.pin=='Да')).map(f=>{const l=ms.filter(x=>x.folder==f.id).pop();return`<div class="row" onclick="openF('${e(f.id)}')"><i>${e(f.data.icon)}</i><div><b>${e(f.data.name)}</b><small>${l?e(l.data.by+': '+(l.data.past?.title||l.data.text||'📎 вложение')):'Пока пусто'}</small></div>${f.data.pin=='Да'?'📌':''}</div>`}).join('');return}
+const low=m.scrollHeight-m.scrollTop-m.clientHeight<80,top=m.scrollTop;
+let list=all('msg').filter(x=>x.folder==cur),h='',era;
+if(F.data.type=='Баллы'){const s={};list.forEach(x=>{const p=x.data.pt;if(p){const k=p.who+' · '+p.what;s[k]=(s[k]||0)+ +p.n}});h=`<details><summary>✦ Общий счёт</summary>${Object.entries(s).map(([k,v])=>e(k+': '+(v>0?'+':'')+v)).join('\n')||'Пока пусто'}</details>`}
+const past=F.data.type=='Прошлое',ei=x=>x.data.past?ERAS.indexOf(x.data.past.era):9;
+if(past)list.sort((a,b)=>ei(a)-ei(b)||(b.data.past?.ago||0)-(a.data.past?.ago||0));
+list.forEach(x=>{if(past){const n=x.data.past?.era||'Обсуждение';if(n!=era)h+=`<h3>${e(era=n)}</h3>`}h+=`<div class="msg ${x.data.by==C.me?'me':''}" data-id="${e(x.id)}">${body(x)}</div>`});
+if(m.dataset.h!=h){m.innerHTML=m.dataset.h=h;m.scrollTop=low?m.scrollHeight:top}}
+
+function openF(id){cur=id;reply=null;const F=D[id].data;$('m').dataset.h='';
+$('h').innerHTML=`<button onclick="home()">←</button><h1>${e(F.icon+' '+F.name)}</h1><button onclick="folderMenu()">⋮</button>`;
+$('f').hidden=false;$('f').innerHTML='<button onclick="pick.click()">📎</button><button onclick="special()">✦</button><textarea id="txt" rows="1" placeholder="Сообщение"></textarea><button onclick="sendText()">➤</button><input type="file" id="pick" multiple hidden>';
+$('pick').onchange=async ev=>{const fs=await upload(ev.target.files);ev.target.value='';if(fs.length)send({files:fs})};
+render();$('m').scrollTop=past(F)?0:$('m').scrollHeight}
+const past=F=>F.type=='Прошлое';
+function home(){cur=null;$('f').hidden=true;render()}
+async function sendText(){const t=$('txt'),v=t.value.trim();if(!v)return;t.value='';if(await send({text:v,reply}))reply=null;else t.value=v;t.placeholder='Сообщение'}
+$('m').onclick=ev=>{if(ev.target.closest('a,audio,video,summary,details'))return;const el=ev.target.closest('.msg');if(!el)return;const x=D[el.dataset.id];
+const acts=['❤️','💋','😭','😂','🔥','🖕'].map(v=>[v,()=>{const r={...x.data.react};r[C.me]==v?delete r[C.me]:r[C.me]=v;put({...x,data:{...x.data,react:r}})}]);
+acts.push(['↪ Ответить',()=>{reply=x.id;$('txt').placeholder='Ответ…';$('txt').focus()}]);
+if(x.data.by==C.me){if(x.data.past)acts.push(['✎ Изменить',()=>pastForm(x)]);else acts.push(['✎ Изменить',async()=>{const r=await ask('Изменить',[['t','Текст','area',x.data.text]]);if(r)put({...x,data:{...x.data,text:r.t}})}]);acts.push(['🗑 Удалить',()=>confirm('Удалить?')&&del(x.id)])}menu(acts)};
+
+async function special(){const t=D[cur].data.type;
+if(t=='Прошлое')return pastForm();
+if(t=='Баллы'){const r=await ask('Баллы',[['who','Кому'],['n','Сколько (+ или -)','number'],['what','Чего или за что']]);if(r&&r.who&&r.n)send({text:`${r.who}:\n${r.n>0?'+':'−'} ${Math.abs(r.n)} ${r.what}`,pt:r});return}
+if(t=='Персонажи'){const r=await ask('Анкета персонажа',[['i','Имя и фамилия'],['a','Возраст'],['h','Рост'],['r','Раса'],['p','Пол'],['x','Дополнительно','area'],['f','Арты и файлы','file']]);if(r)send({text:`${SEP}\n\n• ИФ: ${r.i}\n• Возраст: ${r.a}\n• Рост: ${r.h}\n• Раса: ${r.r}\n• Пол: ${r.p}\n${r.x}\n\n${SEP}`,files:await upload(r.f)});return}
+menu([SEP,'❀✿❀','✦ ','• ','+ ','− ','∞','«»'].map(s=>[s,()=>{const a=$('txt');a.setRangeText(s,a.selectionStart,a.selectionEnd,'end');a.focus()}]))}
+async function pastForm(x){const p=x?.data.past||{};const r=await ask('Осколок прошлого',[['title','Название','text',p.title],['era','Период','select',p.era,ERAS],['when','Когда именно','text',p.when],['ago','Сколько лет назад (для порядка)','number',p.ago],['who','Участники','text',p.who],['truth','Как было на самом деле','area',p.truth],['told','Как персонаж помнит или рассказывает','area',p.told],['knows','Кто из персонажей знает','text',p.knows],['how','Как можно узнать','select',p.how,['Пока никак','Чтение мыслей','Персонаж расскажет','Свидетель или улика']],['f','Файлы','file']]);
+if(!r)return;const{f,...past}=r,files=(x?.data.files||[]).concat(await upload(f));x?put({...x,data:{...x.data,past,files}}):send({past,files})}
+
+const TYPES=['Чат','Персонажи','Баллы','Прошлое'];
+async function folderForm(f){const d=f?.data||{};const r=await ask(f?'Изменить папку':'Новая папка',[['name','Название','text',d.name],['icon','Значок (эмодзи)','text',d.icon||'📁'],['type','Вид','select',d.type,TYPES],['pin','Закрепить','select',d.pin,['Нет','Да']]]);if(r&&r.name)await put({id:f?.id||uid(),kind:'folder',folder:'',data:r,created:f?.created||Date.now()});if(f&&cur)openF(cur)}
+const newFolder=()=>folderForm();
+function folderMenu(){const f=D[cur];menu([['✎ Изменить папку',()=>folderForm(f)],['🗑 Удалить папку',()=>confirm('Удалить папку со всем содержимым?')&&all('msg').filter(x=>x.folder==f.id).concat(f).forEach(x=>del(x.id))]])}
+function settings(){menu([['🔗 Ссылка для сорола',()=>C.url?prompt('Скопируй и отправь только соролу:',location.href.split('#')[0]+'#'+btoa(JSON.stringify({url:C.url,key:C.key}))):alert('В пробном режиме ссылки нет')],['Выйти или сменить имя',()=>{delete localStorage.pand;location.hash='';location.reload()}]])}
+
+const DEF=`🏚|Дом Престарелых|Чат
+🔮|Персонажи стеклозавода|Персонажи
+🔞|Персонажи психдиспансера|Персонажи
+🕯|Прошлое|Прошлое
+💸|Баллы|Баллы
+💎|Достижения|Чат
+🎉|Мемы|Чат
+📙|Словарь|Чат
+🏔|География|Чат
+📝|Религиозная часть|Чат
+🎭|Музыка|Чат
+🔎|Интересные факты|Чат
+💬|Эстетика взаимоотношений|Чат
+⚡|Вайбы персонажей|Чат
+🔭|Заготовки|Чат`.split('\n').map((s,i)=>{const[icon,name,type]=s.split('|');return{id:'f'+i,kind:'folder',folder:'',created:i,data:{icon,name,type,pin:i<3?'Да':'Нет'}}});
+async function load(){let rows=[];for(let i=0;;i+=1000){const{data,error}=await sb.from('items').select('*').order('created').range(i,i+999);if(error)throw error;rows=rows.concat(data);if(data.length<1000)break}
+D=Object.fromEntries(rows.map(x=>[x.id,x]));if(!rows.length){const{error}=await sb.from('items').upsert(DEF);if(error)throw error;DEF.forEach(x=>D[x.id]=x)}render()}
+async function start(){if(!C.me){let inv={};try{inv=JSON.parse(atob(location.hash.slice(1)))}catch(_){}
+const r=await ask('Вход в Пандемониум',[['me','Твоё имя'],['url','Project URL (пусто = пробный режим)','text',inv.url],['key','Publishable key','text',inv.key]],'Войти');if(!r||!r.me)return start();C=r;keep()}
+try{if(C.url){sb=supabase.createClient(C.url,C.key);await load();
+sb.channel('x').on('postgres_changes',{event:'*',schema:'public',table:'items'},p=>{p.eventType=='DELETE'?delete D[p.old.id]:D[p.new.id]=p.new;render()}).subscribe();
+document.addEventListener('visibilitychange',()=>document.hidden||load().catch(()=>{}))}
+else{try{D=JSON.parse(localStorage.pdata||'{}')}catch(_){}if(!Object.keys(D).length)DEF.forEach(x=>D[x.id]=x);render()}}
+catch(x){fail(x);delete C.me;sb=null;start()}}
+start();
+</script></body></html>
