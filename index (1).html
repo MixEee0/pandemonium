@@ -29,6 +29,24 @@ h4{text-align:center;font-size:13px;color:var(--dim);margin:8px}#pin{position:st
 .tm{text-align:right;font-size:12px}h1 small{font:13px system-ui}.msg{box-shadow:0 1px 2px #0006}
 .row i{width:52px;height:52px;flex:none;border-radius:50%;background:var(--mine);display:grid;place-items:center;font-style:normal;font-size:26px}
 header button,footer button{flex:none;min-width:42px;height:42px;border-radius:21px;background:var(--card)}footer button:last-of-type{background:var(--mine)}footer textarea{border-radius:21px}footer{background:none;gap:4px}footer button{padding:0}
+#info,.view{position:fixed;inset:0;background:var(--bg);overflow:auto;z-index:20;text-align:center;padding:calc(env(safe-area-inset-top) + 8px) 8px 20px}#info>button:first-child,.view>button:first-child{display:block}.big{font-size:70px}
+#info nav{display:flex;gap:4px;justify-content:center;position:sticky;top:0;background:var(--bg);padding:8px 0;overflow-x:auto}#info nav button{padding:7px 10px;background:none;flex:none}#info nav .act{background:var(--mine)}
+.item{text-align:left;padding:8px;background:var(--card);margin-bottom:4px;border-radius:12px}.th{display:inline-block;width:48px;height:48px;object-fit:cover;vertical-align:middle;margin-right:10px}.vid{aspect-ratio:1;background:var(--card);display:grid;place-items:center;font-size:28px}
+.selm [data-id]{position:relative;padding-left:40px}.selm [data-id]::before{content:'';position:absolute;left:8px;top:50%;margin-top:-11px;width:22px;height:22px;border-radius:50%;border:2px solid var(--dim)}.selm [data-id].on::before{content:'✓';background:#5bbf5b;border-color:#5bbf5b;text-align:center;line-height:18px;color:#fff}
+iframe{display:block;width:270px;max-width:100%;border:0;border-radius:10px;margin:6px 0}.view iframe{width:100%;min-height:60%}
+.album{display:grid;grid-template-columns:1fr 1fr;gap:2px;width:260px;max-width:100%;margin:4px 0;border-radius:12px;overflow:hidden}.album img,.album video{width:100%;height:100%;aspect-ratio:1;object-fit:cover;margin:0;border-radius:0}
+.album>:last-child:nth-child(odd){grid-column:1/-1}.album.one{display:block}.album.one img,.album.one video{aspect-ratio:auto;max-height:300px}.vt{position:relative;min-height:90px}.vt b{position:absolute;inset:0;margin:auto;width:44px;height:44px;border-radius:50%;background:#0008;display:grid;place-items:center}
+#pin small{color:var(--rose)}#pin u{float:right;text-decoration:none;padding:6px}
+footer[hidden]{display:none}
+header{padding:6px 8px;gap:6px}h1,.row b,h3{font-family:system-ui,sans-serif}h1{font-size:18px;font-weight:600;padding:3px 16px;line-height:1.3;min-height:42px;align-content:center;background:#29242fd9}h1 small{font-weight:400}
+header button,footer button{min-width:40px;height:40px;background:#29242fd9}footer{padding:6px 8px;align-items:flex-end}footer textarea{min-height:40px;padding:8px 14px;background:#29242fe6;border-color:transparent}footer button:last-of-type{background:#7d6a8c}
+button{transition:transform .12s,filter .12s;-webkit-tap-highlight-color:transparent}button:active{transform:scale(.92);filter:brightness(1.3)}
+.row{border:0;padding:8px 6px;border-radius:14px;transition:background .2s;-webkit-tap-highlight-color:transparent}.row:active{background:#ffffff14}.row b{font-size:16px;font-weight:600}.row i{width:48px;height:48px;font-size:24px}
+main{scrollbar-width:none;overscroll-behavior:contain}.msg{border-radius:18px 18px 18px 6px;margin:4px 40px 4px 0}.msg.me{border-radius:18px 18px 6px 18px;margin:4px 0 4px auto}
+h4{width:fit-content;margin:8px auto;padding:2px 12px;border-radius:12px;background:#0007;color:#fff}#pin{background:#29242fee;border-radius:14px}
+#nav button:first-child{display:none}#nav button{width:42px;height:42px;border-radius:21px;background:#29242fee}#nav{transition:opacity .2s}#nav.hide{opacity:0;pointer-events:none}
+dialog{margin:auto auto 0;width:100%;max-width:480px;border:0;border-radius:22px 22px 0 0}dialog[open],.view,#info{animation:up .24s cubic-bezier(.2,.8,.2,1)}#d>button{display:block;width:100%;text-align:left;background:none}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
 </style></head><body>
 <header id="h"></header><main id="m"></main><footer id="f" hidden></footer><dialog id="d"></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
@@ -51,36 +69,40 @@ d.returnValue='';d.onclose=()=>{if(d.returnValue!='ok')return res(null);const el
 function menu(items){const d=$('d');d.innerHTML='';d.onclose=null;items.concat([['Закрыть',()=>{}]]).forEach(([l,fn])=>{const b=document.createElement('button');b.textContent=l;b.onclick=()=>{d.close();setTimeout(fn)};d.append(b)});d.showModal()}
 
 async function upload(files){const out=[];for(let f of files){try{f=await shrink(f);let url;
-if(sb&&D.cfg?.data.drive){if(f.size>30e6)throw new Error(f.name+': больше 30 МБ');
+if(sb&&D.cfg?.data.drive&&f.type!='image/gif'){if(f.size>30e6)throw new Error(f.name+': больше 30 МБ');
 const data=await new Promise((ok,no)=>{const x=new FileReader;x.onload=()=>ok(x.result.split(',')[1]);x.onerror=no;x.readAsDataURL(f)});
 const j=await(await fetch(D.cfg.data.drive,{method:'POST',body:JSON.stringify({name:f.name,type:f.type||'application/octet-stream',data})})).json();if(!j.id)throw new Error('Google Диск не принял файл');
 out.push({url:f.type.startsWith('image/')?`https://drive.google.com/thumbnail?id=${j.id}&sz=w1600`:`https://drive.google.com/file/d/${j.id}/view`,name:f.name,type:f.type,drive:1});continue}
 if(sb){const p=uid()+'.'+(f.name.split('.').pop().replace(/\W/g,'')||'bin');const{error}=await sb.storage.from('files').upload(p,f,{contentType:f.type});if(error)throw error;url=sb.storage.from('files').getPublicUrl(p).data.publicUrl}
 else url=await new Promise(r=>{const x=new FileReader;x.onload=()=>r(x.result);x.readAsDataURL(f)});
 out.push({url,name:f.name,type:f.type})}catch(x){fail(x)}}return out}
-const file=f=>{if(!/^(https:|data:)/.test(f.url))return'';const u=e(f.url),k=f.type.split('/')[0];return f.drive&&k!='image'?`<a href="${u}" target="_blank">${k=='audio'?'🎧':k=='video'?'🎬':'📄'} ${e(f.name)}</a><br>`:k=='image'?`<img loading="lazy" src="${u}">`:k=='video'?`<video controls preload="metadata" src="${u}"></video>`:k=='audio'?`<small>🎧 ${e(f.name)}</small><audio controls preload="none" src="${u}"></audio>`:`<a href="${u}" target="_blank" download="${e(f.name)}">📄 ${e(f.name)}</a>`};
+const file=f=>{if(!/^(https:|data:)/.test(f.url))return'';const u=e(f.url),k=f.type.split('/')[0];return f.drive&&k!='image'?(u.startsWith('https://drive.google.com/')?`<small>${e(f.name)}</small><iframe loading="lazy" src="${u.replace('/view','/preview')}" height="${k=='audio'?90:190}" allow="autoplay; fullscreen" allowfullscreen></iframe>`:''):k=='image'?`<img loading="lazy" src="${u}">`:k=='video'?`<video controls preload="metadata" src="${u}"></video>`:k=='audio'?`<small>🎧 ${e(f.name)}</small><audio controls preload="none" src="${u}"></audio>`:`<a href="${u}" target="_blank" download="${e(f.name)}">📄 ${e(f.name)}</a>`};
 
 const all=k=>Object.values(D).filter(x=>x.kind==k).sort((a,b)=>a.created-b.created);
 let sel=null,win=null,first=0,stick=true,rt;const N=150;
 const tree=id=>[id,...all('folder').filter(f=>f.folder==id).flatMap(f=>tree(f.id))];
 function listOf(id){const l=all('msg').filter(x=>x.folder==id);if(D[id].data.type=='Прошлое'){const i=x=>x.data.past?ERAS.indexOf(x.data.past.era):9;l.sort((a,b)=>i(a)-i(b)||(b.data.past?.ago||0)-(a.data.past?.ago||0))}return l}
+const pinAt={};
+const visual=f=>/^(image|video)\//.test(f.type)&&/^(https:|data:)/.test(f.url);
+function media(fs){const v=fs.filter(visual);return(v.length?`<div class="album ${v.length>1?'':'one'}">${v.map(f=>{const i=fs.indexOf(f);if(f.type.startsWith('image/'))return`<img loading="lazy" data-z="${i}" src="${e(f.url)}">`;const id=f.drive&&f.url.split('/d/')[1]?.split('/')[0];return`<div class="vt" data-z="${i}">${id?`<img loading="lazy" src="https://drive.google.com/thumbnail?id=${e(id)}&sz=w500">`:`<video muted preload="metadata" src="${e(f.url)}#t=0.1"></video>`}<b>▶</b></div>`}).join('')}</div>`:'')+fs.filter(f=>!visual(f)).map(file).join('')}
+function zoom(f){const w=document.createElement('div');w.className='view';w.innerHTML='<button>←</button>'+file(f);w.firstChild.onclick=()=>w.remove();document.body.append(w)}
 function body(x){const d=x.data,p=d.past;let h=`<b>${e(d.by)}</b>`;
 if(d.reply&&D[d.reply])h+=`<blockquote data-jump="${e(d.reply)}">${e(String(D[d.reply].data.text||'📎').slice(0,80))}</blockquote>`;
 if(p)h+=`<h3>${e(p.title)}</h3><small>⏳ ${e(p.when)}</small><div>Участники: ${e(p.who)}</div><details><summary>Как было на самом деле</summary>${e(p.truth)}</details><details><summary>Как персонаж это помнит или рассказывает</summary>${e(p.told)}</details><small>👁 Знают: ${e(p.knows)}</small><small>🔑 Узнать: ${e(p.how)}</small>`;
 if(d.text)h+=`<div class="t">${e(d.text).replace(/https:\/\/[^\s<❝❞]+/g,'<a href="$&" target="_blank" rel="noopener">$&</a>').replace(/❝([\s\S]*?)❞/g,'<blockquote>$1</blockquote>')}</div>`;
-h+=(d.files||[]).map(file).join('');
+h+=media(d.files||[]);
 const r=Object.entries(d.react||{});if(r.length)h+=`<div>${r.map(([n,v])=>e(v+' '+n)).join(' · ')}</div>`;
 return h+`<small class="tm">${d.pinned?'📌 ':''}${new Date(x.created).toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'})}</small>`}
 const on=id=>sel?.has(id)?'on':'';
 function render(){const m=$('m'),F=D[cur];if(cur&&!F)return home();
 const last={};all('msg').forEach(x=>last[x.folder]=x);
 const rows=all('folder').filter(f=>(f.folder||'')==(cur||'')).sort((a,b)=>(b.data.pin=='Да')-(a.data.pin=='Да')).map(f=>{const l=last[f.id];return`<div class="row ${on(f.id)}" data-id="${e(f.id)}"><i>${e(f.data.icon)}</i><div><b>${e(f.data.name)}</b><small>${l?e(l.data.by+': '+(l.data.past?.title||l.data.text||'📎 вложение')):''}</small></div>${f.data.pin=='Да'?'📌':''}</div>`}).join('');
-$('h').innerHTML=sel?`<button onclick="sel=null;render()">✕</button><h1>Выбрано: ${sel.size}</h1><button onclick="pickAll()">Все</button><button onclick="delSel()">🗑</button>`:F?`<button onclick="back()">←</button><h1>${e(F.data.icon+' '+F.data.name)}<small>сообщений: ${all('msg').filter(x=>x.folder==cur).length}</small></h1><button onclick="search()">🔍</button><button onclick="folderMenu()">⋮</button>`:'<h1>Пандемониум</h1><button onclick="search()">🔍</button><button onclick="newFolder()">＋</button><button onclick="settings()">⚙</button>';
-$('nav').hidden=!F;
+$('h').innerHTML=sel?`<button onclick="sel=null;render()">✕</button><h1>Выбрано: ${sel.size}</h1><button onclick="pickAll()">Все</button><button onclick="delSel()">🗑</button>`:F?`<button onclick="back()">←</button><h1 onclick="info()">${e(F.data.icon+' '+F.data.name)}<small>сообщений: ${all('msg').filter(x=>x.folder==cur).length}</small></h1><button onclick="search()">🔍</button><button onclick="folderMenu()">⋮</button>`:'<h1>Пандемониум<small>версия 8</small></h1><button onclick="search()">🔍</button><button onclick="newFolder()">＋</button><button onclick="settings()">⚙</button>';
+$('nav').hidden=!F;m.classList.toggle('selm',!!sel);
 if(!F){m.dataset.h='';m.innerHTML=rows;return}
 const low=stick,top=m.scrollTop,list=listOf(cur),past=F.data.type=='Прошлое';
-const pin=list.filter(x=>x.data.pinned).pop();
-let h=pin?`<div id="pin" data-jump="${e(pin.id)}">📌 ${e(pin.data.text||pin.data.past?.title||'вложение')}</div>`:'';
+const pins=list.filter(x=>x.data.pinned);const k=pins.length?(pinAt[cur]??pins.length-1)%pins.length:0,pin=pins[k];
+let h=pin?`<div id="pin" data-pin="${e(pin.id)}"><u data-pins>☰ ${pins.length}</u><small>Закреплённое сообщение #${k+1}</small>${e(pin.data.text||pin.data.past?.title||'📎 вложение')}</div>`:'';
 h+=rows;
 if(F.data.type=='Баллы'){const s={};list.forEach(x=>{const p=x.data.pt;if(p){const k=p.who+' · '+p.what;s[k]=(s[k]||0)+ +p.n}});h+=`<details><summary>✦ Общий счёт</summary>${Object.entries(s).map(([k,v])=>e(k+': '+(v>0?'+':'')+v)).join('\n')}</details>`}
 first=Math.min(win??Math.max(0,list.length-N),Math.max(0,list.length-1));
@@ -101,22 +123,44 @@ function toEnd(end){win=end?null:0;stick=!!end;$('m').dataset.h='';render();$('m
 const find=id=>[...$('m').querySelectorAll('[data-id]')].find(x=>x.dataset.id==id);
 function jump(id){const x=D[id];if(!x)return;if(x.folder!=cur)openF(x.folder);win=Math.max(0,listOf(cur).findIndex(y=>y.id==id)-20);stick=false;render();const el=find(id);if(el){el.scrollIntoView({block:'center'});el.classList.add('flash')}}
 async function sendText(){const t=$('txt'),v=t.value.trim();if(!v)return;t.value='';if(await send({text:v,reply}))reply=null;else t.value=v;t.placeholder='Сообщение'}
-function toggle(id){sel=sel||new Set();sel.has(id)?sel.delete(id):sel.add(id);if(!sel.size)sel=null;render()}
+let drag=null,anchor=null;
+const items=()=>[...$('m').querySelectorAll('.row[data-id],.msg[data-id]')];
+function paint(){const m=$('m');if(!sel||!sel.size){sel=null;drag=null;return render()}m.classList.add('selm');items().forEach(x=>x.classList.toggle('on',sel.has(x.dataset.id)));$('h').innerHTML=`<button onclick="sel=null;render()">✕</button><h1>Выбрано: ${sel.size}</h1><button onclick="pickAll()">Все</button><button onclick="delSel()">🗑</button>`}
+function toggle(id){sel=sel||new Set();sel.has(id)?sel.delete(id):sel.add(id);anchor=id;paint()}
+function sweep(id){const l=items().map(x=>x.dataset.id),a=l.indexOf(drag.from),b=l.indexOf(id);if(a<0||b<0)return;sel=new Set(drag.base);l.slice(Math.min(a,b),Math.max(a,b)+1).forEach(i=>drag.add?sel.add(i):sel.delete(i));anchor=id;if(sel.size)paint()}
 function pickAll(){$('m').querySelectorAll('[data-id]').forEach(x=>sel.add(x.dataset.id));render()}
 async function delMany(ids){if(sb)for(let i=0;i<ids.length;i+=100){const{error}=await sb.from('items').delete().in('id',ids.slice(i,i+100));if(error)return fail(error)}ids.forEach(i=>delete D[i]);if(!sb)saveDemo();render()}
 function delSel(ids=[...sel]){const fs=ids.filter(i=>D[i]?.kind=='folder').flatMap(tree),out=new Set([...ids,...fs,...all('msg').filter(x=>fs.includes(x.folder)).map(x=>x.id)]);if(confirm(`Удалить выбранное (${ids.length}) со всем содержимым? У вас обоих.`)){sel=null;delMany([...out])}}
-$('m').oncontextmenu=ev=>{const el=ev.target.closest('[data-id]');if(el){ev.preventDefault();toggle(el.dataset.id)}};
+$('m').oncontextmenu=ev=>{const el=ev.target.closest('[data-id]');if(!el)return;ev.preventDefault();const id=el.dataset.id,range=sel&&anchor&&anchor!=id;drag={from:range?anchor:id,base:new Set(sel),add:!sel?.has(id)};sel=sel||new Set();sweep(id)};
+$('m').addEventListener('touchstart',ev=>{const el=ev.target.closest('[data-id]');drag=null;if(sel&&el&&ev.touches[0].clientX<52)drag={from:el.dataset.id,base:new Set(sel),add:!sel.has(el.dataset.id)}},{passive:true});
+$('m').addEventListener('touchmove',ev=>{if(!drag)return;ev.preventDefault();const t=ev.touches[0],m=$('m'),r=m.getBoundingClientRect();if(t.clientY>r.bottom-60)m.scrollTop+=14;if(t.clientY<r.top+60)m.scrollTop-=14;const el=document.elementFromPoint(r.left+r.width/2,t.clientY)?.closest('[data-id]');if(el)sweep(el.dataset.id)},{passive:false});
+$('m').addEventListener('touchend',ev=>{if(drag&&sel)ev.preventDefault();drag=null},{passive:false});
 $('m').onscroll=()=>{const m=$('m');stick=m.scrollHeight-m.scrollTop-m.clientHeight<80};
 ['load','loadedmetadata'].forEach(n=>$('m').addEventListener(n,()=>{if(stick&&cur&&win==null)$('m').scrollTop=$('m').scrollHeight},true));
 $('m').onclick=ev=>{const t=ev.target,el=t.closest('[data-id]');
 if(sel){ev.preventDefault();if(el)toggle(el.dataset.id);return}
 const pg=t.closest('[data-page]');if(pg){const old=$('m').querySelectorAll('.msg'),up=pg.dataset.page<0,a=old[up?0:old.length-1].dataset.id;win=Math.max(0,first+(up?-100:100));stick=false;render();find(a)?.scrollIntoView({block:up?'start':'end'});return}
+if(t.closest('[data-pins]'))return menu(listOf(cur).filter(x=>x.data.pinned).map(x=>[String(x.data.text||x.data.past?.title||'📎 вложение').slice(0,40),()=>jump(x.id)]));
+const pn=t.closest('[data-pin]');if(pn){const l=listOf(cur).filter(x=>x.data.pinned),k=l.findIndex(x=>x.id==pn.dataset.pin);pinAt[cur]=(k-1+l.length)%l.length;return jump(pn.dataset.pin)}
+const z=t.closest('[data-z]');if(z&&el)return zoom(D[el.dataset.id].data.files[z.dataset.z]);
 const j=t.closest('[data-jump]');if(j)return jump(j.dataset.jump);
 if(!el||t.closest('a,audio,video,summary,details'))return;const x=D[el.dataset.id];if(x.kind=='folder')return openF(x.id);
 const set=d=>put({...x,data:{...x.data,...d}});
 const acts=['❤️','💋','😭','😂','🔥','🖕'].map(v=>[v,()=>{const r={...x.data.react};r[C.me]==v?delete r[C.me]:r[C.me]=v;set({react:r})}]);
 acts.push(['↪ Ответить',()=>{reply=x.id;$('txt').placeholder='Ответ…';$('txt').focus()}],[x.data.pinned?'Открепить':'📌 Закрепить',()=>set({pinned:!x.data.pinned})],['⧉ Копировать',()=>navigator.clipboard.writeText(x.data.text||'')],['☑ Выбрать',()=>toggle(x.id)]);
 if(x.data.by==C.me)acts.push(['✎ Изменить',x.data.past?()=>pastForm(x):async()=>{const r=await ask('Изменить',[['t','Текст','area',x.data.text]]);if(r)set({text:r.t})}],['🗑 Удалить',()=>delSel([x.id])]);menu(acts)};
+const TABS=['Медиа','Музыка','Голосовые','GIF','Файлы'];
+const tabOf=f=>f.type=='image/gif'?3:/^(image|video)\//.test(f.type)?0:/ogg|opus|amr/.test(f.type)?2:f.type.startsWith('audio/')?1:4;
+function info(){if(!cur||sel)return;const F=D[cur],ids=tree(cur),all_=all('msg').filter(x=>ids.includes(x.folder)).reverse().flatMap(x=>(x.data.files||[]).map(f=>({...f,m:x.id,t:x.created}))),have=TABS.map((n,i)=>i).filter(i=>all_.some(f=>tabOf(f)==i));let tab=have[0],x0,max=90;
+const v=document.createElement('div');v.id='info';document.body.append(v);
+const draw=()=>{const l=all_.filter(f=>tabOf(f)==tab),g=tab==0||tab==3;
+v.innerHTML=`<button data-x>←</button><div class="big">${e(F.data.icon)}</div><h3>${e(F.data.name)}</h3><button data-x>💬 Сообщения</button><nav>${have.map(i=>`<button data-t="${i}" class="${i==tab?'act':''}">${TABS[i]}</button>`).join('')}</nav><div class="${g?'grid':''}">${l.slice(0,max).map((f,n)=>{const d=new Date(f.t).toLocaleDateString('ru');
+if(g)return f.type.startsWith('image/')?`<img loading="lazy" data-v="${n}" src="${e(f.url)}">`:`<div class="vid" data-v="${n}">▶</div>`;
+return`<div class="item">${tab<3?file(f):`<a href="${e(f.url)}" target="_blank">${f.type.startsWith('image/')?`<img class="th" src="${e(f.url)}">`:'📄 '}${e(f.name)}</a>`}<small>${d} · <u data-go="${e(f.m)}">к сообщению</u></small></div>`}).join('')||'<small>Пока нет вложений</small>'}</div>${l.length>max?'<button data-more>Показать ещё</button>':''}`;v.list=l};
+v.onclick=ev=>{const t=ev.target,c=t.closest('[data-x],[data-t],[data-v],[data-go],[data-more],[data-shut]');if(!c)return;const d=c.dataset;
+if('x'in d)v.remove();else if(d.t){tab=+d.t;max=90;draw()}else if('more'in d){max+=90;draw()}else if(d.go){v.remove();jump(d.go)}else if('shut'in d)c.closest('.view').remove();
+else if(d.v){const f=v.list[d.v],w=document.createElement('div');w.className='view';w.innerHTML=`<button data-shut>←</button>${file(f)}<button data-go="${e(f.m)}">К сообщению</button>`;v.append(w)}};
+v.ontouchstart=ev=>x0=ev.touches[0].clientX;v.ontouchend=ev=>{const dx=ev.changedTouches[0].clientX-x0,i=have.indexOf(tab)+(dx<0?1:-1);if(Math.abs(dx)>70&&have[i]!=null&&!v.querySelector('.view')){tab=have[i];max=90;draw()}};draw()}
 function search(){const d=$('d'),scope=cur?tree(cur):null,T=['Сообщения','Фото','Видео','Музыка','Файлы'];let tab=0,max=100;d.onclose=null;
 d.innerHTML='<input id="q" placeholder="Слово или буква"><div id="tabs"></div><div id="res"></div><button id="more">Показать ещё</button><button id="x">Закрыть</button>';
 const run=()=>{const q=$('q').value.toLowerCase(),has=s=>String(s).toLowerCase().includes(q);$('tabs').innerHTML=T.map((n,i)=>`<button data-tab="${i}" class="${i==tab?'on':''}">${n}</button>`).join('');
@@ -189,5 +233,12 @@ sb.channel('x').on('postgres_changes',{event:'*',schema:'public',table:'items'},
 document.addEventListener('visibilitychange',()=>document.hidden||load().catch(()=>{}))}
 else{try{D=JSON.parse(localStorage.pdata||'{}')}catch(_){}if(!Object.keys(D).length)DEF.forEach(x=>D[x.id]=x);render()}}
 catch(x){fail(x);delete C.me;sb=null;start()}}
+const slide=x=>$('m').animate([{transform:`translateX(${x}px)`,opacity:.2},{transform:'none',opacity:1}],{duration:240,easing:'cubic-bezier(.2,.8,.2,1)'});
+const navState=()=>$('nav').classList.toggle('hide',stick);
+const open0=openF,home0=home;
+openF=id=>{const deeper=!cur||tree(cur).includes(id);if(!cur)history.pushState(1,'');document.activeElement?.blur();open0(id);slide(deeper?60:-60);navState()};
+home=()=>{document.activeElement?.blur();$('f').innerHTML='';home0();slide(-60)};
+onpopstate=()=>{const v=document.querySelector('.view,#info');if(v){v.remove();history.pushState(1,'');return}if(sel){sel=null;render()}else if(cur)back();if(cur)history.pushState(1,'')};
+$('m').addEventListener('scroll',navState,{passive:true});
 start();
 </script></body></html>
