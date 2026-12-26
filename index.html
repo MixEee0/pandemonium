@@ -46,6 +46,7 @@ main{scrollbar-width:none;overscroll-behavior:contain}.msg{border-radius:18px 18
 h4{width:fit-content;margin:8px auto;padding:2px 12px;border-radius:12px;background:#0007;color:#fff}#pin{background:#29242fee;border-radius:14px}
 #nav button:first-child{display:none}#nav button{width:42px;height:42px;border-radius:21px;background:#29242fee}#nav{transition:opacity .2s}#nav.hide{opacity:0;pointer-events:none}
 dialog{margin:auto auto 0;width:100%;max-width:480px;border:0;border-radius:22px 22px 0 0}dialog[open],.view,#info{animation:up .24s cubic-bezier(.2,.8,.2,1)}#d>button{display:block;width:100%;text-align:left;background:none}
+.emo{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;max-height:220px;overflow:auto}#d .emo button{font-size:24px;padding:6px 0;margin:0;background:none}
 @keyframes up{from{transform:translateY(40px);opacity:0}}
 </style></head><body>
 <header id="h"></header><main id="m"></main><footer id="f" hidden></footer><dialog id="d"></dialog>
@@ -69,13 +70,13 @@ d.returnValue='';d.onclose=()=>{if(d.returnValue!='ok')return res(null);const el
 function menu(items){const d=$('d');d.innerHTML='';d.onclose=null;items.concat([['Закрыть',()=>{}]]).forEach(([l,fn])=>{const b=document.createElement('button');b.textContent=l;b.onclick=()=>{d.close();setTimeout(fn)};d.append(b)});d.showModal()}
 
 async function upload(files){const out=[];for(let f of files){try{f=await shrink(f);let url;
-if(sb&&D.cfg?.data.drive&&f.type!='image/gif'){if(f.size>30e6)throw new Error(f.name+': больше 30 МБ');
+if(sb&&D.cfg?.data.drive&&f.type!='image/gif')try{if(f.size>30e6)throw new Error(f.name+': больше 30 МБ');
 const data=await new Promise((ok,no)=>{const x=new FileReader;x.onload=()=>ok(x.result.split(',')[1]);x.onerror=no;x.readAsDataURL(f)});
 const j=await(await fetch(D.cfg.data.drive,{method:'POST',body:JSON.stringify({name:f.name,type:f.type||'application/octet-stream',data})})).json();if(!j.id)throw new Error('Google Диск не принял файл');
-out.push({url:f.type.startsWith('image/')?`https://drive.google.com/thumbnail?id=${j.id}&sz=w1600`:`https://drive.google.com/file/d/${j.id}/view`,name:f.name,type:f.type,drive:1});continue}
+out.push({url:f.type.startsWith('image/')?`https://drive.google.com/thumbnail?id=${j.id}&sz=w1600`:`https://drive.google.com/file/d/${j.id}/view`,name:f.name,type:f.type,drive:1});continue}catch(x){console.warn(x)}
 if(sb){const p=uid()+'.'+(f.name.split('.').pop().replace(/\W/g,'')||'bin');const{error}=await sb.storage.from('files').upload(p,f,{contentType:f.type});if(error)throw error;url=sb.storage.from('files').getPublicUrl(p).data.publicUrl}
 else url=await new Promise(r=>{const x=new FileReader;x.onload=()=>r(x.result);x.readAsDataURL(f)});
-out.push({url,name:f.name,type:f.type})}catch(x){fail(x)}}return out}
+out.push({url,name:f.name,type:f.type})}catch(x){fail(f.name+': '+(x.message||x))}}return out}
 const file=f=>{if(!/^(https:|data:)/.test(f.url))return'';const u=e(f.url),k=f.type.split('/')[0];return f.drive&&k!='image'?(u.startsWith('https://drive.google.com/')?`<small>${e(f.name)}</small><iframe loading="lazy" src="${u.replace('/view','/preview')}" height="${k=='audio'?90:190}" allow="autoplay; fullscreen" allowfullscreen></iframe>`:''):k=='image'?`<img loading="lazy" src="${u}">`:k=='video'?`<video controls preload="metadata" src="${u}"></video>`:k=='audio'?`<small>🎧 ${e(f.name)}</small><audio controls preload="none" src="${u}"></audio>`:`<a href="${u}" target="_blank" download="${e(f.name)}">📄 ${e(f.name)}</a>`};
 
 const all=k=>Object.values(D).filter(x=>x.kind==k).sort((a,b)=>a.created-b.created);
@@ -97,9 +98,9 @@ const on=id=>sel?.has(id)?'on':'';
 function render(){const m=$('m'),F=D[cur];if(cur&&!F)return home();
 const last={};all('msg').forEach(x=>last[x.folder]=x);
 const rows=all('folder').filter(f=>(f.folder||'')==(cur||'')).sort((a,b)=>(b.data.pin=='Да')-(a.data.pin=='Да')).map(f=>{const l=last[f.id];return`<div class="row ${on(f.id)}" data-id="${e(f.id)}"><i>${e(f.data.icon)}</i><div><b>${e(f.data.name)}</b><small>${l?e(l.data.by+': '+(l.data.past?.title||l.data.text||'📎 вложение')):''}</small></div>${f.data.pin=='Да'?'📌':''}</div>`}).join('');
-$('h').innerHTML=sel?`<button onclick="sel=null;render()">✕</button><h1>Выбрано: ${sel.size}</h1><button onclick="pickAll()">Все</button><button onclick="selTg()">✈</button><button onclick="delSel()">🗑</button>`:F?`<button onclick="back()">←</button><h1 onclick="info()">${e(F.data.icon+' '+F.data.name)}<small>сообщений: ${all('msg').filter(x=>x.folder==cur).length}</small></h1><button onclick="search()">🔍</button><button onclick="folderMenu()">⋮</button>`:'<h1>Пандемониум<small>версия 9</small></h1><button onclick="search()">🔍</button><button onclick="newFolder()">＋</button><button onclick="settings()">⚙</button>';
+$('h').innerHTML=sel?`<button onclick="sel=null;render()">✕</button><h1>Выбрано: ${sel.size}</h1><button onclick="pickAll()">Все</button><button onclick="selTg()">✈</button><button onclick="delSel()">🗑</button>`:F?`<button onclick="back()">←</button><h1 onclick="info()">${e(F.data.icon+' '+F.data.name)}<small>${all('user').filter(u=>u.data.name!=C.me).map(u=>e(u.data.name)+(live[u.data.name]?' 🟢 в сети · ':' ⚪ не в сети · ')).join('')}сообщений: ${all('msg').filter(x=>x.folder==cur).length}</small></h1><button onclick="search()">🔍</button><button onclick="folderMenu()">⋮</button>`:'<h1>Пандемониум<small>версия 10</small></h1><button onclick="search()">🔍</button><button onclick="newFolder()">＋</button><button onclick="settings()">⚙</button>';
 $('nav').hidden=!F;m.classList.toggle('selm',!!sel);
-if(!F){m.dataset.h='';m.innerHTML=rows;return}
+if(!F){m.dataset.h='';m.innerHTML=people()+rows;return}
 const low=stick,top=m.scrollTop,list=listOf(cur),past=F.data.type=='Прошлое';
 const pins=list.filter(x=>x.data.pinned);const k=pins.length?(pinAt[cur]??pins.length-1)%pins.length:0,pin=pins[k];
 let h=pin?`<div id="pin" data-pin="${e(pin.id)}"><u data-pins>☰ ${pins.length}</u><small>Закреплённое сообщение #${k+1}</small>${e(pin.data.text||pin.data.past?.title||'📎 вложение')}</div>`:'';
@@ -139,6 +140,7 @@ $('m').onscroll=()=>{const m=$('m');stick=m.scrollHeight-m.scrollTop-m.clientHei
 ['load','loadedmetadata'].forEach(n=>$('m').addEventListener(n,()=>{if(stick&&cur&&win==null)$('m').scrollTop=$('m').scrollHeight},true));
 $('m').onclick=ev=>{const t=ev.target,el=t.closest('[data-id]');
 if(sel){ev.preventDefault();if(el)toggle(el.dataset.id);return}
+const us=t.closest('[data-user]');if(us){if(us.dataset.user==C.me)profile();return}
 const pg=t.closest('[data-page]');if(pg){const old=$('m').querySelectorAll('.msg'),up=pg.dataset.page<0,a=old[up?0:old.length-1].dataset.id;win=Math.max(0,first+(up?-100:100));stick=false;render();find(a)?.scrollIntoView({block:up?'start':'end'});return}
 if(t.closest('[data-pins]'))return menu(listOf(cur).filter(x=>x.data.pinned).map(x=>[String(x.data.text||x.data.past?.title||'📎 вложение').slice(0,40),()=>jump(x.id)]));
 const pn=t.closest('[data-pin]');if(pn){const l=listOf(cur).filter(x=>x.data.pinned),k=l.findIndex(x=>x.id==pn.dataset.pin);pinAt[cur]=(k-1+l.length)%l.length;return jump(pn.dataset.pin)}
@@ -146,9 +148,9 @@ const z=t.closest('[data-z]');if(z&&el)return zoom(D[el.dataset.id].data.files[z
 const j=t.closest('[data-jump]');if(j)return jump(j.dataset.jump);
 if(!el||t.closest('a,audio,video,summary,details'))return;const x=D[el.dataset.id];if(x.kind=='folder')return openF(x.id);
 const set=d=>put({...x,data:{...x.data,...d}});
-const acts=['❤️','💋','😭','😂','🔥','🖕'].map(v=>[v,()=>{const r={...x.data.react};r[C.me]==v?delete r[C.me]:r[C.me]=v;set({react:r})}]);
+const acts=[];
 acts.push(['↪ Ответить',()=>{reply=x.id;$('txt').placeholder='Ответ…';$('txt').focus()}],[x.data.pinned?'Открепить':'📌 Закрепить',()=>set({pinned:!x.data.pinned})],['⧉ Копировать',()=>navigator.clipboard.writeText(x.data.text||'')],['☑ Выбрать',()=>toggle(x.id)]);
-if(x.data.by==C.me)acts.push(['✎ Изменить',x.data.past?()=>pastForm(x):async()=>{const r=await ask('Изменить',[['t','Текст','area',x.data.text]]);if(r)set({text:r.t})}],['🗑 Удалить',()=>delSel([x.id])]);menu(acts)};
+if(x.data.by==C.me)acts.push(['✎ Изменить',x.data.past?()=>pastForm(x):async()=>{const r=await ask('Изменить',[['t','Текст','area',x.data.text]]);if(r)set({text:r.t})}],['🗑 Удалить',()=>delSel([x.id])]);menu(acts);emo(v=>{const r={...x.data.react};r[C.me]==v?delete r[C.me]:r[C.me]=v;set({react:r})})};
 const TABS=['Медиа','Музыка','Голосовые','GIF','Файлы'];
 const tabOf=f=>f.type=='image/gif'?3:/^(image|video)\//.test(f.type)?0:/ogg|opus|amr/.test(f.type)?2:f.type.startsWith('audio/')?1:4;
 function info(){if(!cur||sel)return;const F=D[cur],ids=tree(cur),all_=all('msg').filter(x=>ids.includes(x.folder)).reverse().flatMap(x=>(x.data.files||[]).map(f=>({...f,m:x.id,t:x.created}))),have=TABS.map((n,i)=>i).filter(i=>all_.some(f=>tabOf(f)==i));let tab=have[0],x0,max=90;
@@ -188,7 +190,7 @@ const selTg=()=>toTg(all('msg').filter(x=>sel.has(x.id)));
 function folderMenu(){const f=D[cur];menu([['＋ Чат внутри',newFolder],['⤒ В начало',()=>toEnd(0)],['✈ Отправить в Telegram',()=>toTg(listOf(cur))],['✎ Изменить папку',()=>folderForm(f)],['🗑 Удалить папку',()=>delSel([f.id])]])}
 function wall(){let b;try{b=localStorage.bg}catch(_){}document.body.style.background=b?`linear-gradient(#0007,#0007),url(${b}) center/cover`:''}
 function setWall(){const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=async()=>{const p=await createImageBitmap(i.files[0]),k=Math.min(1,1600/p.height),c=document.createElement('canvas');c.width=p.width*k;c.height=p.height*k;c.getContext('2d').drawImage(p,0,0,c.width,c.height);try{localStorage.bg=c.toDataURL('image/jpeg',.75)}catch(x){fail(x)}wall()};i.click()}
-function settings(){menu([['🔗 Ссылка для сорола',()=>C.url?prompt('Скопируй и отправь только соролу:',location.href.split('#')[0]+'#'+btoa(JSON.stringify({url:C.url,key:C.key}))):alert('В пробном режиме ссылки нет')],['☁ Google Диск',drive],['🎨 Оформление',design],['💾 Сохранить копию',backup],['♻ Восстановить из копии',restore],['✈ Импорт из Telegram',tg],['🖼 Сменить фон',setWall],['Убрать фон',()=>{localStorage.removeItem('bg');wall()}],['Выйти или сменить имя',()=>{delete localStorage.pand;location.hash='';location.reload()}]])}
+function settings(){menu([['👤 Мой аккаунт',profile],['🔔 Включить уведомления',notifyOn],['🔗 Ссылка для сорола',()=>C.url?prompt('Скопируй и отправь только соролу:',location.href.split('#')[0]+'#'+btoa(JSON.stringify({url:C.url,key:C.key}))):alert('В пробном режиме ссылки нет')],['☁ Google Диск',drive],['🎨 Оформление',design],['💾 Сохранить копию',backup],['♻ Восстановить из копии',restore],['✈ Импорт из Telegram',tg],['🖼 Сменить фон',setWall],['Убрать фон',()=>{localStorage.removeItem('bg');wall()}],['Выйти или сменить имя',()=>{delete localStorage.pand;location.hash='';location.reload()}]])}
 document.body.insertAdjacentHTML('beforeend','<div id="nav" hidden><button onclick="toEnd(0)">⤒</button><button onclick="toEnd(1)">⤓</button></div>');wall();skin();
 const DEF=`🏚|Дом Престарелых|Чат
 🔮|Персонажи стеклозавода|Персонажи
@@ -234,8 +236,8 @@ async function design(){let t={};try{t=JSON.parse(localStorage.theme||'{}')}catc
 async function start(){if(!C.me){let inv={};try{inv=JSON.parse(atob(location.hash.slice(1)))}catch(_){}
 const r=await ask('Вход в Пандемониум',[['me','Твоё имя'],['url','Project URL (пусто = пробный режим)','text',inv.url],['key','Publishable key','text',inv.key]],'Войти');if(!r||!r.me)return start();C=r;keep()}
 try{if(C.url){sb=supabase.createClient(C.url,C.key);await load();
-sb.channel('x').on('postgres_changes',{event:'*',schema:'public',table:'items'},p=>{p.eventType=='DELETE'?delete D[p.old.id]:D[p.new.id]=p.new;clearTimeout(rt);rt=setTimeout(render,100)}).subscribe();
-document.addEventListener('visibilitychange',()=>document.hidden||load().catch(()=>{}))}
+sb.channel('x').on('postgres_changes',{event:'*',schema:'public',table:'items'},p=>{if(p.eventType=='INSERT'&&p.new.kind=='msg'&&p.new.data.by!=C.me&&Date.now()-p.new.created<3e5)notify(p.new);p.eventType=='DELETE'?delete D[p.old.id]:D[p.new.id]=p.new;clearTimeout(rt);rt=setTimeout(render,100)}).subscribe();
+online();document.addEventListener('visibilitychange',()=>document.hidden||load().catch(()=>{}))}
 else{try{D=JSON.parse(localStorage.pdata||'{}')}catch(_){}if(!Object.keys(D).length)DEF.forEach(x=>D[x.id]=x);render()}}
 catch(x){fail(x);delete C.me;sb=null;start()}}
 const slide=x=>$('m').animate([{transform:`translateX(${x}px)`,opacity:.2},{transform:'none',opacity:1}],{duration:240,easing:'cubic-bezier(.2,.8,.2,1)'});
@@ -245,5 +247,17 @@ openF=id=>{const deeper=!cur||tree(cur).includes(id);if(!cur)history.pushState(1
 home=()=>{document.activeElement?.blur();$('f').innerHTML='';home0();slide(-60)};
 onpopstate=()=>{const v=document.querySelector('.view,#info');if(v){v.remove();history.pushState(1,'');return}if(sel){sel=null;render()}else if(cur)back();if(cur)history.pushState(1,'')};
 $('m').addEventListener('scroll',navState,{passive:true});
+const EMO='❤️ 💋 😭 😂 🔥 🖕 ⛄ 💯 😈 💩 👍 👎 🤣 🥰 😍 😘 😊 😁 😅 🙃 😉 😏 🙄 😳 🥺 😢 😡 🤬 🤯 🤔 🤡 💀 👻 👀 🙏 👏 🤝 💪 ✨ 🎉 🌚 🌝 🐺 🦊 🐱 🍷 🗿 🤮 😴 🤗 🫠 😎 🥳 💔 ❄️'.split(' ');
+function emo(fn){const g=document.createElement('div');g.className='emo';EMO.forEach(v=>{const b=document.createElement('button');b.textContent=v;b.onclick=()=>{$('d').close();fn(v)};g.append(b)});$('d').prepend(g)}
+var live={};
+const seen=n=>{if(live[n])return'🟢 в сети';const t=D['u_'+n]?.data.seen;return t?'был(а) '+new Date(t).toLocaleString('ru',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'не в сети'};
+function people(){return all('user').map(u=>{const d=u.data;return`<div class="row" data-user="${e(d.name)}"><i>${e(d.ava||'🙂')}</i><div><b>${e(d.name)}${d.name==C.me?' (это ты)':''}</b><small>${e(seen(d.name))}${d.about?' · '+e(d.about):''}</small></div></div>`}).join('')}
+async function beat(extra){if(!sb)return;const id='u_'+C.me,o=D[id],it={id,kind:'user',folder:'',created:o?.created||Date.now(),data:{...o?.data,...extra,name:C.me,seen:Date.now()}};D[id]=it;render();await sb.from('items').upsert(it)}
+async function profile(){if(!sb)return alert('Сначала подключи базу');const d=D['u_'+C.me]?.data||{};const r=await ask('Мой аккаунт',[['ava','Аватар (эмодзи)','text',d.ava||'🙂'],['about','О себе','text',d.about]]);if(r)beat(r)}
+function online(){const ch=sb.channel('online',{config:{presence:{key:C.me}}});let ok;ch.on('presence',{event:'sync'},()=>{live=ch.presenceState();render()}).subscribe(s=>{ok=s=='SUBSCRIBED';if(ok&&!document.hidden)ch.track({})});
+document.addEventListener('visibilitychange',()=>{if(ok)document.hidden?ch.untrack():ch.track({});beat()});setInterval(()=>document.hidden||beat(),60000);beat()}
+navigator.serviceWorker?.register('sw.js').catch(()=>{});
+async function notifyOn(){if(!window.Notification)return alert('Этот браузер не умеет уведомления');alert(await Notification.requestPermission()=='granted'?'Уведомления включены':'Разреши уведомления в настройках браузера')}
+async function notify(x){if(window.Notification?.permission!='granted'||(!document.hidden&&x.folder==cur))return;const w=await navigator.serviceWorker.ready;w.showNotification(x.data.by+' · '+(D[x.folder]?.data.name||''),{body:x.data.text||x.data.past?.title||'📎 вложение',icon:'icon.png',tag:x.folder,renotify:true,vibrate:[100,50,100]})}
 start();
 </script></body></html>
