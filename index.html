@@ -47,6 +47,7 @@ h4{width:fit-content;margin:8px auto;padding:2px 12px;border-radius:12px;backgro
 #nav button:first-child{display:none}#nav button{width:42px;height:42px;border-radius:21px;background:#29242fee}#nav{transition:opacity .2s}#nav.hide{opacity:0;pointer-events:none}
 dialog{margin:auto auto 0;width:100%;max-width:480px;border:0;border-radius:22px 22px 0 0}dialog[open],.view,#info{animation:up .24s cubic-bezier(.2,.8,.2,1)}#d>button{display:block;width:100%;text-align:left;background:none}
 .emo{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;max-height:220px;overflow:auto}#d .emo button{font-size:24px;padding:6px 0;margin:0;background:none}
+.msg.me .tm::after{content:attr(data-tick);color:#9fd8ff;letter-spacing:-2px}
 @keyframes up{from{transform:translateY(40px);opacity:0}}
 </style></head><body>
 <header id="h"></header><main id="m"></main><footer id="f" hidden></footer><dialog id="d"></dialog>
@@ -62,7 +63,7 @@ const fail=x=>alert('Не получилось: '+(x.message||x));
 const saveDemo=()=>{try{localStorage.pdata=JSON.stringify(D)}catch(_){alert('В пробном режиме кончилось место')}};
 async function put(it){if(sb){const{error}=await sb.from('items').upsert(it);if(error){fail(error);return false}}D[it.id]=it;if(!sb)saveDemo();render();return true}
 async function del(id){if(sb){const{error}=await sb.from('items').delete().eq('id',id);if(error)return fail(error)}delete D[id];if(!sb)saveDemo();render()}
-const send=data=>snd({id:uid(),kind:'msg',folder:cur,data:{by:C.me,...data},created:Date.now()});
+const send=async data=>{const it={id:uid(),kind:'msg',folder:cur,data:{by:C.me,...data},created:Date.now()};const ok=await snd(it);if(ok&&sb)sb.functions.invoke('push',{body:{id:it.id}});return ok};
 
 function ask(title,fields,ok='Сохранить'){return new Promise(res=>{const d=$('d');
 d.innerHTML=`<form method="dialog"><h3>${e(title)}</h3>`+fields.map(([k,l,t,v='',o])=>`<label>${l}`+(t=='area'?`<textarea name="${k}" rows="3">${e(v)}</textarea>`:t=='select'?`<select name="${k}">${o.map(x=>`<option ${x==v?'selected':''}>${x}</option>`).join('')}</select>`:`<input name="${k}" type="${t||'text'}" ${t=='file'?'multiple':`value="${e(v)}"`}>`)+'</label>').join('')+`<button value="ok">${ok}</button><button value="no" formnovalidate>Отмена</button></form>`;
@@ -113,7 +114,7 @@ const on=id=>sel?.has(id)?'on':'';
 function render(){const m=$('m'),F=D[cur];if(cur&&!F)return home();
 const last={};all('msg').forEach(x=>last[x.folder]=x);
 const rows=all('folder').filter(f=>(f.folder||'')==(cur||'')).sort((a,b)=>(b.data.pin=='Да')-(a.data.pin=='Да')).map(f=>{const l=last[f.id];return`<div class="row ${on(f.id)}" data-id="${e(f.id)}"><i>${e(f.data.icon)}</i><div><b>${e(f.data.name)}</b><small>${l?e(l.data.by+': '+(l.data.past?.title||l.data.text||'📎 вложение')):''}</small></div>${f.data.pin=='Да'?'📌':''}</div>`}).join('');
-$('h').innerHTML=sel?`<button onclick="sel=null;render()">✕</button><h1>Выбрано: ${sel.size}</h1><button onclick="pickAll()">Все</button><button onclick="selTg()">✈</button><button onclick="delSel()">🗑</button>`:F?`<button onclick="back()">←</button><h1 onclick="info()">${e(F.data.icon+' '+F.data.name)}<small>${all('user').filter(u=>u.data.name!=C.me).map(u=>e(u.data.name)+(live[u.data.name]?' 🟢 в сети · ':' ⚪ не в сети · ')).join('')}сообщений: ${all('msg').filter(x=>x.folder==cur).length}</small></h1><button onclick="search()">🔍</button><button onclick="folderMenu()">⋮</button>`:'<h1>Пандемониум<small>версия 14</small></h1><button onclick="search()">🔍</button><button onclick="newFolder()">＋</button><button onclick="settings()">⚙</button>';
+$('h').innerHTML=sel?`<button onclick="sel=null;render()">✕</button><h1>Выбрано: ${sel.size}</h1><button onclick="pickAll()">Все</button><button onclick="selTg()">✈</button><button onclick="delSel()">🗑</button>`:F?`<button onclick="back()">←</button><h1 onclick="info()">${e(F.data.icon+' '+F.data.name)}<small>${headSt()}</small></h1><button onclick="search()">🔍</button><button onclick="folderMenu()">⋮</button>`:'<h1>Пандемониум<small>версия 15</small></h1><button onclick="search()">🔍</button><button onclick="newFolder()">＋</button><button onclick="settings()">⚙</button>';
 $('nav').hidden=!F;m.classList.toggle('selm',!!sel);
 if(!F){m.dataset.h='';m.innerHTML=people()+rows;return}
 const low=stick,top=m.scrollTop,list=listOf(cur),past=F.data.type=='Прошлое';
@@ -202,7 +203,7 @@ const text=list.map(x=>{const d=x.data;return[d.by+':',d.past?Object.values(d.pa
 const file=new File([text],(D[cur]?.data.name||'Пандемониум')+'.txt',{type:'text/plain'});
 try{if(text.length<4000&&navigator.share)await navigator.share({text});else if(navigator.canShare?.({files:[file]}))await navigator.share({files:[file]});else{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click()}}catch(x){if(x.name!='AbortError')fail(x)}}
 const selTg=()=>toTg(all('msg').filter(x=>sel.has(x.id)));
-function folderMenu(){const f=D[cur];menu([['＋ Чат внутри',newFolder],['⤒ В начало',()=>toEnd(0)],['✈ Отправить в Telegram',()=>toTg(listOf(cur))],['✎ Изменить папку',()=>folderForm(f)],['🗑 Удалить папку',()=>delSel([f.id])]])}
+function folderMenu(){const f=D[cur];menu([['＋ Чат внутри',newFolder],['⤒ В начало',()=>toEnd(0)],['✈ Отправить в Telegram',()=>toTg(listOf(cur))],['🎨 Фон чата',bgMenu],['✎ Изменить папку',()=>folderForm(f)],['🗑 Удалить папку',()=>delSel([f.id])]])}
 function wall(){let b;try{b=localStorage.bg}catch(_){}document.body.style.background=b?`linear-gradient(#0007,#0007),url(${b}) center/cover`:''}
 function setWall(){const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=async()=>{const p=await createImageBitmap(i.files[0]),k=Math.min(1,1600/p.height),c=document.createElement('canvas');c.width=p.width*k;c.height=p.height*k;c.getContext('2d').drawImage(p,0,0,c.width,c.height);try{localStorage.bg=c.toDataURL('image/jpeg',.75)}catch(x){fail(x)}wall()};i.click()}
 function settings(){menu([['👤 Мой аккаунт',profile],['🔔 Включить уведомления',notifyOn],['🔗 Ссылка для сорола',()=>C.url?prompt('Скопируй и отправь только соролу:',location.href.split('#')[0]+'#'+btoa(JSON.stringify({url:C.url,key:C.key}))):alert('В пробном режиме ссылки нет')],['☁ Google Диск',drive],['📤 Перенести старые на Диск',toDrive],['🎨 Оформление',design],['💾 Сохранить копию',backup],['♻ Восстановить из копии',restore],['✈ Импорт из Telegram',tg],['🖼 Сменить фон',setWall],['Убрать фон',()=>{localStorage.removeItem('bg');wall()}],['Выйти или сменить имя',()=>{delete localStorage.pand;location.hash='';location.reload()}]])}
@@ -251,7 +252,7 @@ async function design(){let t={};try{t=JSON.parse(localStorage.theme||'{}')}catc
 async function start(){if(!C.me){let inv={};try{inv=JSON.parse(atob(location.hash.slice(1)))}catch(_){}
 const r=await ask('Вход в Пандемониум',[['me','Твоё имя'],['url','Project URL (пусто = пробный режим)','text',inv.url],['key','Publishable key','text',inv.key]],'Войти');if(!r||!r.me)return start();C=r;keep()}
 try{if(C.url){sb=supabase.createClient(C.url,C.key);await load();
-sb.channel('x').on('postgres_changes',{event:'*',schema:'public',table:'items'},p=>{if(p.eventType=='INSERT'&&p.new.kind=='msg'&&p.new.data.by!=C.me&&Date.now()-p.new.created<3e5)notify(p.new);p.eventType=='DELETE'?delete D[p.old.id]:D[p.new.id]=p.new;clearTimeout(rt);rt=setTimeout(render,100)}).subscribe();
+sb.channel('x').on('postgres_changes',{event:'*',schema:'public',table:'items'},p=>{if(p.eventType=='INSERT'&&p.new.kind=='msg'&&p.new.data.by!=C.me&&Date.now()-p.new.created<3e5)notify(p.new);if(p.new?.kind=='msg')delete typing[p.new.data.by];p.eventType=='DELETE'?delete D[p.old.id]:D[p.new.id]=p.new;clearTimeout(rt);rt=setTimeout(render,100)}).subscribe();
 online();document.addEventListener('visibilitychange',()=>document.hidden||load().catch(()=>{}))}
 else{try{D=JSON.parse(localStorage.pdata||'{}')}catch(_){}if(!Object.keys(D).length)DEF.forEach(x=>D[x.id]=x);render()}}
 catch(x){fail(x);delete C.me;sb=null;start()}}
@@ -269,10 +270,23 @@ const seen=n=>{if(live[n])return'🟢 в сети';const t=D['u_'+n]?.data.seen;
 function people(){return all('user').map(u=>{const d=u.data;return`<div class="row" data-user="${e(d.name)}"><i>${e(d.ava||'🙂')}</i><div><b>${e(d.name)}${d.name==C.me?' (это ты)':''}</b><small>${e(seen(d.name))}${d.about?' · '+e(d.about):''}</small></div></div>`}).join('')}
 async function beat(extra){if(!sb)return;const id='u_'+C.me,o=D[id],it={id,kind:'user',folder:'',created:o?.created||Date.now(),data:{...o?.data,...extra,name:C.me,seen:Date.now()}};D[id]=it;render();await sb.from('items').upsert(it)}
 async function profile(){if(!sb)return alert('Сначала подключи базу');const d=D['u_'+C.me]?.data||{};const r=await ask('Мой аккаунт',[['ava','Аватар (эмодзи)','text',d.ava||'🙂'],['about','О себе','text',d.about]]);if(r)beat(r)}
-function online(){const ch=sb.channel('online',{config:{presence:{key:C.me}}});let ok;ch.on('presence',{event:'sync'},()=>{live=ch.presenceState();render()}).subscribe(s=>{ok=s=='SUBSCRIBED';if(ok&&!document.hidden)ch.track({})});
+function online(){const ch=chan=sb.channel('online',{config:{presence:{key:C.me}}});subscribe().catch(()=>{});let ok;ch.on('presence',{event:'sync'},()=>{live=ch.presenceState();render()}).on('broadcast',{event:'typing'},({payload:p})=>{typing[p.by]=p.f;clearTimeout(tt);tt=setTimeout(()=>{typing={};render()},3500);render()}).subscribe(s=>{ok=s=='SUBSCRIBED';if(ok&&!document.hidden)ch.track({})});
 document.addEventListener('visibilitychange',()=>{if(ok)document.hidden?ch.untrack():ch.track({});beat()});setInterval(()=>document.hidden||beat(),60000);beat()}
 navigator.serviceWorker?.register('sw.js').catch(()=>{});
-async function notifyOn(){if(!window.Notification)return alert('Этот браузер не умеет уведомления');alert(await Notification.requestPermission()=='granted'?'Уведомления включены':'Разреши уведомления в настройках браузера')}
-async function notify(x){if(window.Notification?.permission!='granted'||(!document.hidden&&x.folder==cur))return;const w=await navigator.serviceWorker.ready;w.showNotification(x.data.by+' · '+(D[x.folder]?.data.name||''),{body:x.data.text||x.data.past?.title||'📎 вложение',icon:'icon.png',tag:x.folder,renotify:true,vibrate:[100,50,100]})}
+async function notifyOn(){if(!window.Notification)return alert('Этот браузер не умеет уведомления');if(await Notification.requestPermission()!='granted')return alert('Разреши уведомления в настройках браузера');try{await subscribe();alert('Уведомления включены')}catch(x){fail(x)}}
+async function notify(x){if(pushOn&&document.hidden)return;if(window.Notification?.permission!='granted'||(!document.hidden&&x.folder==cur))return;const w=await navigator.serviceWorker.ready;w.showNotification(x.data.by+' · '+(D[x.folder]?.data.name||''),{body:x.data.text||x.data.past?.title||'📎 вложение',icon:'icon.png',tag:x.folder,renotify:true,vibrate:[100,50,100]})}
+var typing={},tt,lt=0,chan,pushOn;
+function headSt(){const o=all('user').filter(u=>u.data.name!=C.me);return o.map(u=>{const n=u.data.name;return e((o.length>1?n+': ':'')+(typing[n]==cur?'печатает…':seen(n)))}).join(' · ')||'сообщений: '+listOf(cur).length}
+document.addEventListener('input',ev=>{if(ev.target.id=='txt'&&Date.now()-lt>2000){lt=Date.now();chan?.send({type:'broadcast',event:'typing',payload:{by:C.me,f:cur}})}});
+function marks(){const F=cur&&D[cur];document.body.style.background=F?.data.bg||'';if(!F||!sb)return;
+const o=all('user').filter(u=>u.data.name!=C.me);
+document.querySelectorAll('#m .msg.me').forEach(el=>{const x=D[el.dataset.id],t=el.querySelector('.tm');if(x&&t)t.dataset.tick=o.some(u=>u.data.read?.[x.folder]>=x.created)?' ✓✓':' ✓'});
+if(document.hidden)return;const top=Math.max(0,...listOf(cur).filter(x=>x.data.by!=C.me).map(x=>+x.created)),rd=D['u_'+C.me]?.data.read||{};if(top>(rd[cur]||0))beat({read:{...rd,[cur]:top}})}
+const draw=render;render=function(){draw();marks()};
+const BG={'Обычный':'','Ночь':'linear-gradient(#0f2027,#203a43,#2c5364)','Сумерки':'linear-gradient(#1b1440,#4a3f7a,#1b181f)','Вишня':'linear-gradient(160deg,#3a1c2e,#6b2d4a,#1b181f)','Лес':'linear-gradient(#0b2618,#1f4d36,#101a14)','Закат':'linear-gradient(#42275a,#734b6d,#2a1a2e)','Космос':'radial-gradient(circle at 20% 20%,#3b2f63,#0b0a14 60%)'};
+function setBg(bg){const f=D[cur];put({...f,data:{...f.data,bg}})}
+function bgMenu(){menu(Object.entries(BG).map(([n,v])=>[n,()=>setBg(v)]).concat([['🖼 Своё фото',()=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=async()=>{try{setBg('linear-gradient(#0008,#0008),url("'+await sbUp(i.files[0])+'") center/cover')}catch(x){fail(x)}};i.click()}]]))}
+async function subscribe(){if(!sb||window.Notification?.permission!='granted')return;const w=await navigator.serviceWorker.ready;const q=await w.pushManager.getSubscription()||await w.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:'BN0XoHonF6eJkbQ-7a09dH5krLucri1aG4X6amjJZM7I9_iEfpnFN9ux3KZ9otWs0mmApfS6kSOEYBdXHi97-qU'});
+const{error}=await sb.from('items').upsert({id:'s_'+q.endpoint.slice(-40),kind:'push',folder:'',created:Date.now(),data:{by:C.me,sub:q.toJSON()}});if(error)throw error;pushOn=true}
 start();
 </script></body></html>
