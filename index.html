@@ -114,7 +114,7 @@ const on=id=>sel?.has(id)?'on':'';
 function render(){const m=$('m'),F=D[cur];if(cur&&!F)return home();
 const last={};all('msg').forEach(x=>last[x.folder]=x);
 const rows=all('folder').filter(f=>(f.folder||'')==(cur||'')).sort((a,b)=>(b.data.pin=='Да')-(a.data.pin=='Да')).map(f=>{const l=last[f.id];return`<div class="row ${on(f.id)}" data-id="${e(f.id)}"><i>${e(f.data.icon)}</i><div><b>${e(f.data.name)}</b><small>${l?e(l.data.by+': '+(l.data.past?.title||l.data.text||'📎 вложение')):''}</small></div>${f.data.pin=='Да'?'📌':''}</div>`}).join('');
-$('h').innerHTML=sel?`<button onclick="sel=null;render()">✕</button><h1>Выбрано: ${sel.size}</h1><button onclick="pickAll()">Все</button><button onclick="selTg()">✈</button><button onclick="delSel()">🗑</button>`:F?`<button onclick="back()">←</button><h1 onclick="info()">${e(F.data.icon+' '+F.data.name)}<small>${headSt()}</small></h1><button onclick="search()">🔍</button><button onclick="folderMenu()">⋮</button>`:'<h1>Пандемониум<small>версия 15</small></h1><button onclick="search()">🔍</button><button onclick="newFolder()">＋</button><button onclick="settings()">⚙</button>';
+$('h').innerHTML=sel?`<button onclick="sel=null;render()">✕</button><h1>Выбрано: ${sel.size}</h1><button onclick="pickAll()">Все</button><button onclick="selTg()">✈</button><button onclick="delSel()">🗑</button>`:F?`<button onclick="back()">←</button><h1 onclick="info()">${e(F.data.icon+' '+F.data.name)}<small>${headSt()}</small></h1><button onclick="search()">🔍</button><button onclick="folderMenu()">⋮</button>`:'<h1>Пандемониум<small>версия 16</small></h1><button onclick="search()">🔍</button><button onclick="newFolder()">＋</button><button onclick="settings()">⚙</button>';
 $('nav').hidden=!F;m.classList.toggle('selm',!!sel);
 if(!F){m.dataset.h='';m.innerHTML=people()+rows;return}
 const low=stick,top=m.scrollTop,list=listOf(cur),past=F.data.type=='Прошлое';
@@ -203,7 +203,7 @@ const text=list.map(x=>{const d=x.data;return[d.by+':',d.past?Object.values(d.pa
 const file=new File([text],(D[cur]?.data.name||'Пандемониум')+'.txt',{type:'text/plain'});
 try{if(text.length<4000&&navigator.share)await navigator.share({text});else if(navigator.canShare?.({files:[file]}))await navigator.share({files:[file]});else{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click()}}catch(x){if(x.name!='AbortError')fail(x)}}
 const selTg=()=>toTg(all('msg').filter(x=>sel.has(x.id)));
-function folderMenu(){const f=D[cur];menu([['＋ Чат внутри',newFolder],['⤒ В начало',()=>toEnd(0)],['✈ Отправить в Telegram',()=>toTg(listOf(cur))],['🎨 Фон чата',bgMenu],['✎ Изменить папку',()=>folderForm(f)],['🗑 Удалить папку',()=>delSel([f.id])]])}
+function folderMenu(){const f=D[cur];menu([['＋ Чат внутри',newFolder],['⤒ В начало',()=>toEnd(0)],['✈ Отправить в Telegram',()=>toTg(listOf(cur))],['🎨 Фон чата',bgMenu],['📋 Вставить из Telegram',pasteTg],['✎ Изменить папку',()=>folderForm(f)],['🗑 Удалить папку',()=>delSel([f.id])]])}
 function wall(){let b;try{b=localStorage.bg}catch(_){}document.body.style.background=b?`linear-gradient(#0007,#0007),url(${b}) center/cover`:''}
 function setWall(){const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=async()=>{const p=await createImageBitmap(i.files[0]),k=Math.min(1,1600/p.height),c=document.createElement('canvas');c.width=p.width*k;c.height=p.height*k;c.getContext('2d').drawImage(p,0,0,c.width,c.height);try{localStorage.bg=c.toDataURL('image/jpeg',.75)}catch(x){fail(x)}wall()};i.click()}
 function settings(){menu([['👤 Мой аккаунт',profile],['🔔 Включить уведомления',notifyOn],['🔗 Ссылка для сорола',()=>C.url?prompt('Скопируй и отправь только соролу:',location.href.split('#')[0]+'#'+btoa(JSON.stringify({url:C.url,key:C.key}))):alert('В пробном режиме ссылки нет')],['☁ Google Диск',drive],['📤 Перенести старые на Диск',toDrive],['🎨 Оформление',design],['💾 Сохранить копию',backup],['♻ Восстановить из копии',restore],['✈ Импорт из Telegram',tg],['🖼 Сменить фон',setWall],['Убрать фон',()=>{localStorage.removeItem('bg');wall()}],['Выйти или сменить имя',()=>{delete localStorage.pand;location.hash='';location.reload()}]])}
@@ -241,6 +241,17 @@ async function autoBk(){const u=D.cfg?.data.drive,day=bkName();if(!sb||!u||local
 function chooseFile(accept,fn){const i=document.createElement('input');i.type='file';i.accept=accept;i.onchange=async()=>{try{await fn(await i.files[0].text())}catch(x){fail(x)}};i.click()}
 async function addMissing(items){const rows=items.filter(x=>!D[x.id]).map(({upd,...x})=>x);if(sb)for(let i=0;i<rows.length;i+=500){const{error}=await sb.from('items').upsert(rows.slice(i,i+500));if(error)throw error}rows.forEach(x=>D[x.id]=x);if(!sb)saveDemo();render();alert('Добавлено записей: '+rows.length)}
 function restore(){chooseFile('.html,text/html',t=>{const m=t.match(/id="data">([\s\S]*?)<\/script>/);if(!m)throw new Error('Это старая копия, из неё восстановить нельзя');return addMissing(JSON.parse(m[1]))})}
+function parseTg(t,me,other){const esc=n=>n.replace(/[.*+?^$${}()|[\]\\]/g,'\\$&'),names=[me,other].filter(Boolean);
+const re=new RegExp('^\\s*(?:>\\s*)?('+names.map(esc).join('|')+')(?:,? \\[([^\\]]*)\\]:?|:)\\s*(.*)$','i'),out=[];let c;
+for(const line of t.split(/\r?\n/)){const m=line.match(re);if(m){out.push(c={mine:m[1].toLowerCase()==me.toLowerCase(),name:m[1],date:m[2],text:m[3]})}else if(c)c.text+='\n'+line}
+return out.filter(x=>x.text.trim())}
+async function pasteTg(){const folder=cur,o=all('user').find(u=>u.data.name!=C.me)?.data.name;
+const r=await ask('Вставить из Telegram',[['me','Твоё имя в Telegram'],['other','Имя собеседника в Telegram'],['t','Скопированные сообщения','area']]);if(!r||!r.t)return;
+const l=parseTg(r.t,r.me.trim(),r.other.trim());if(!r.me.trim()||!l.length)return alert('Не нашёл имён в тексте. Напиши их точно так, как они стоят перед сообщениями.');
+if(!confirm('Найдено сообщений: '+l.length+'. Добавить в этот чат?'))return;
+let last=Date.now()-36e5;
+try{await addMissing(l.map(x=>{const d=(x.date||'').match(/(\d\d?)\.(\d\d?)\.(\d\d(?:\d\d)?)\D+(\d\d?):(\d\d)/);last=d?Math.max(0+new Date(d[3].length<3?2000+ +d[3]:+d[3],d[2]-1,+d[1],+d[4],+d[5]).getTime(),0):last+1;
+return{id:uid(),kind:'msg',folder,created:last,data:{by:x.mine?C.me:o||x.name,text:x.text.trim()}}}))}catch(x){fail(x)}}
 function tg(){chooseFile('.json,application/json',async t=>{const j=JSON.parse(t);if(!j.messages)throw new Error('Нужен файл result.json из экспорта Telegram');
 const r=await ask('Импорт из Telegram',[['me','Как тебя зовут в этом чате Telegram?']]);if(!r)return;
 const pre='tg'+j.id+'_',map={},out=[],mk=(id,name,parent)=>{out.push({id,kind:'folder',folder:parent,created:Date.now()+out.length,data:{name,icon:'✈',type:'Чат',pin:'Нет'}});return id},root=mk(pre+'root',j.name||'Telegram','');
