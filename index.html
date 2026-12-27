@@ -114,7 +114,7 @@ const on=id=>sel?.has(id)?'on':'';
 function render(){const m=$('m'),F=D[cur];if(cur&&!F)return home();
 const last={};all('msg').forEach(x=>last[x.folder]=x);
 const rows=all('folder').filter(f=>(f.folder||'')==(cur||'')).sort((a,b)=>(b.data.pin=='Да')-(a.data.pin=='Да')).map(f=>{const l=last[f.id];return`<div class="row ${on(f.id)}" data-id="${e(f.id)}"><i>${e(f.data.icon)}</i><div><b>${e(f.data.name)}</b><small>${l?e(l.data.by+': '+(l.data.past?.title||l.data.text||'📎 вложение')):''}</small></div>${f.data.pin=='Да'?'📌':''}</div>`}).join('');
-$('h').innerHTML=sel?`<button onclick="sel=null;render()">✕</button><h1>Выбрано: ${sel.size}</h1><button onclick="pickAll()">Все</button><button onclick="selTg()">✈</button><button onclick="delSel()">🗑</button>`:F?`<button onclick="back()">←</button><h1 onclick="info()">${e(F.data.icon+' '+F.data.name)}<small>${headSt()}</small></h1><button onclick="search()">🔍</button><button onclick="folderMenu()">⋮</button>`:'<h1>Пандемониум<small>версия 16</small></h1><button onclick="search()">🔍</button><button onclick="newFolder()">＋</button><button onclick="settings()">⚙</button>';
+$('h').innerHTML=sel?`<button onclick="sel=null;render()">✕</button><h1>Выбрано: ${sel.size}</h1><button onclick="pickAll()">Все</button><button onclick="selTg()">✈</button><button onclick="delSel()">🗑</button>`:F?`<button onclick="back()">←</button><h1 onclick="info()">${e(F.data.icon+' '+F.data.name)}<small>${headSt()}</small></h1><button onclick="search()">🔍</button><button onclick="folderMenu()">⋮</button>`:'<h1>Пандемониум<small>версия 17</small></h1><button onclick="search()">🔍</button><button onclick="newFolder()">＋</button><button onclick="settings()">⚙</button>';
 $('nav').hidden=!F;m.classList.toggle('selm',!!sel);
 if(!F){m.dataset.h='';m.innerHTML=people()+rows;return}
 const low=stick,top=m.scrollTop,list=listOf(cur),past=F.data.type=='Прошлое';
@@ -246,8 +246,8 @@ const re=new RegExp('^\\s*(?:>\\s*)?('+names.map(esc).join('|')+')(?:,? \\[([^\\
 for(const line of t.split(/\r?\n/)){const m=line.match(re);if(m){out.push(c={mine:m[1].toLowerCase()==me.toLowerCase(),name:m[1],date:m[2],text:m[3]})}else if(c)c.text+='\n'+line}
 return out.filter(x=>x.text.trim())}
 async function pasteTg(){const folder=cur,o=all('user').find(u=>u.data.name!=C.me)?.data.name;
-const r=await ask('Вставить из Telegram',[['me','Твоё имя в Telegram'],['other','Имя собеседника в Telegram'],['t','Скопированные сообщения','area']]);if(!r||!r.t)return;
-const l=parseTg(r.t,r.me.trim(),r.other.trim());if(!r.me.trim()||!l.length)return alert('Не нашёл имён в тексте. Напиши их точно так, как они стоят перед сообщениями.');
+const r=await ask('Вставить из Telegram',[['t','Скопированные сообщения','area'],['who','Если имён в тексте нет, это пишет','select','Я',['Я','Собеседник']],['me','Твоё имя в Telegram (можно пусто)'],['other','Имя собеседника (можно пусто)']]);if(!r||!r.t)return;
+let l=r.me.trim()?parseTg(r.t,r.me.trim(),r.other.trim()):[];if(!l.length)l=[{mine:r.who=='Я',name:'Собеседник',text:r.t}];
 if(!confirm('Найдено сообщений: '+l.length+'. Добавить в этот чат?'))return;
 let last=Date.now()-36e5;
 try{await addMissing(l.map(x=>{const d=(x.date||'').match(/(\d\d?)\.(\d\d?)\.(\d\d(?:\d\d)?)\D+(\d\d?):(\d\d)/);last=d?Math.max(0+new Date(d[3].length<3?2000+ +d[3]:+d[3],d[2]-1,+d[1],+d[4],+d[5]).getTime(),0):last+1;
